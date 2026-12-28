@@ -11,6 +11,7 @@
 </p>
 
 <p align="center">
+  <a href="https://zhangfw123.github.io/CORE-Bench-Eval/"><strong>Leaderboard</strong></a> |
   <a href="#benchmark-overview">Overview</a> |
   <a href="#data-setup">Data</a> |
   <a href="#dense-retrieval">Evaluation</a> |
