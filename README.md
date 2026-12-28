@@ -1,46 +1,97 @@
-<h1 align="center">CORE-Bench Evaluation</h1>
-
 <p align="center">
-  Evaluation toolkit for <strong>CORE-Bench: A Comprehensive Benchmark for Code Retrieval in the Era of Agentic Coding</strong>
+  <a href="https://zhangfw123.github.io/CORE-Bench-Eval/"><img src="assets/core-bench.svg" alt="CORE-Bench · Code retrieval for coding agents · EMNLP 2026" width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://arxiv.org/abs/2606.11864"><img alt="Paper" src="https://img.shields.io/badge/arXiv-2606.11864-b31b1b.svg"></a>
-  <a href="https://huggingface.co/datasets/zhangfw123/CORE-Bench"><img alt="Dataset" src="https://img.shields.io/badge/Hugging_Face-Dataset-FFD21E.svg"></a>
-  <a href="https://github.com/zhangfw123/CORE-Bench-Eval"><img alt="Code" src="https://img.shields.io/badge/GitHub-Evaluation_Code-181717.svg"></a>
+  <a href="https://zhangfw123.github.io/CORE-Bench-Eval/"><strong>🏆 Leaderboard</strong></a> &nbsp;·&nbsp;
+  <a href="https://aclanthology.org/2026.emnlp-main.1604/">Paper</a> &nbsp;·&nbsp;
+  <a href="https://arxiv.org/abs/2606.11864">arXiv</a> &nbsp;·&nbsp;
+  <a href="https://huggingface.co/datasets/zhangfw123/CORE-Bench">Dataset</a> &nbsp;·&nbsp;
+  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="#citation">Cite</a>
 </p>
 
-<p align="center">
-  <a href="https://zhangfw123.github.io/CORE-Bench-Eval/"><strong>Leaderboard</strong></a> |
-  <a href="#benchmark-overview">Overview</a> |
-  <a href="#data-setup">Data</a> |
-  <a href="#dense-retrieval">Evaluation</a> |
-  <a href="#outputs">Outputs</a> |
-  <a href="#citation">Citation</a>
-</p>
+**CORE-Bench** measures how well retrievers find the code, tests and documentation a coding agent needs to resolve an issue or implement a feature.
 
-CORE-Bench studies code retrieval as **requirement-driven repository search**. Given a bug report, feature request, refactoring request, or other development query, a retriever must identify the code and repository context that a coding agent should inspect. This setting is broader than conventional docstring-to-function or isolated snippet retrieval because it uses concrete repository states, multiple relevant locations, long code chunks, and dense in-repository distractors.
+## Leaderboard
 
-## Resources
+**Top 5** on original queries, ranked by mean NDCG@10. Scores are L1–L3 averages (%).
 
-| Resource | Link | Description |
-|---|---|---|
-| Paper | [arXiv:2606.11864](https://arxiv.org/abs/2606.11864) | Benchmark design, construction, and evaluation results |
-| Dataset | [zhangfw123/CORE-Bench](https://huggingface.co/datasets/zhangfw123/CORE-Bench) | Level-2, Level-3, and rewritten-query benchmark data |
-| Evaluation code | [zhangfw123/CORE-Bench-Eval](https://github.com/zhangfw123/CORE-Bench-Eval) | Dense retrieval, BM25, prediction export, and result collection |
-| Upstream framework | [embeddings-benchmark/mteb](https://github.com/embeddings-benchmark/mteb) | Original MTEB task and evaluation framework |
+| Rank | Method | NDCG@10 ↑ | Recall@100 ↑ | Params |
+|:---:|:---|---:|---:|---:|
+| 🥇 | **Qwen3-8B-SFT** | **48.7** | **73.4** | 8B |
+| 🥈 | Qwen3-4B-SFT | 46.4 | 72.7 | 4B |
+| 🥉 | Qwen3-0.6B-SFT | 43.0 | 68.1 | 0.6B |
+| 4 | Qwen3-Embedding-8B | 42.2 | 62.1 | 8B |
+| 5 | Qwen3-Embedding-4B | 41.3 | 61.5 | 4B |
+
+[**Compare all 16 methods →**](https://zhangfw123.github.io/CORE-Bench-Eval/#all) &nbsp;·&nbsp; [Embedding only](https://zhangfw123.github.io/CORE-Bench-Eval/#embedding) &nbsp;·&nbsp; [Embedding + harness](https://zhangfw123.github.io/CORE-Bench-Eval/#harness)
+
+<details>
+<summary><strong>Original queries</strong> · 16 methods</summary>
+
+NDCG@10 / Recall@100 (%)
+
+| Method | Params | L1–L3 avg. | L1 | L2 | L3 |
+|---|---:|---:|---:|---:|---:|
+| Qwen3-8B-SFT | 8B | **48.7** / **73.4** | 63.0 / 92.5 | **32.8** / **66.4** | **50.2** / 61.4 |
+| Qwen3-4B-SFT | 4B | 46.4 / 72.7 | 59.8 / 90.5 | 30.3 / 66.0 | 49.2 / **61.6** |
+| Qwen3-0.6B-SFT | 0.6B | 43.0 / 68.1 | 58.1 / 90.3 | 26.5 / 59.4 | 44.5 / 54.4 |
+| Qwen3-Embedding-8B | 8B | 42.2 / 62.1 | 71.7 / **96.9** | 20.3 / 48.0 | 34.4 / 41.5 |
+| Qwen3-Embedding-4B | 4B | 41.3 / 61.5 | **72.7** / **96.9** | 18.3 / 46.9 | 32.8 / 40.8 |
+| C2LLM-7B | 7B | 40.7 / 60.9 | 72.4 / 96.7 | 16.7 / 44.9 | 32.9 / 41.0 |
+| F2LLM-v2-8B | 8B | 38.9 / 58.3 | 63.8 / 91.9 | 19.0 / 45.8 | 33.8 / 37.2 |
+| Qwen3-Embedding-0.6B | 0.6B | 38.8 / 60.1 | 66.9 / 94.7 | 17.0 / 45.5 | 32.6 / 40.2 |
+| e5-mistral-7b-instruct | 7B | 35.6 / 60.9 | 54.7 / 86.4 | 18.3 / 51.7 | 33.9 / 44.4 |
+| jina-code-embeddings-1.5b | 1.5B | 34.9 / 60.0 | 56.2 / 88.7 | 17.0 / 48.5 | 31.6 / 42.7 |
+| SweRankEmbed-Large | 7B | 34.0 / 57.9 | 45.4 / 79.1 | 22.4 / 52.1 | 34.4 / 42.4 |
+| CodeRankEmbed | 137M | 27.3 / 46.7 | 47.4 / 78.6 | 12.1 / 32.9 | 22.5 / 28.6 |
+| BM25 | — | 22.7 / 45.3 | 34.7 / 67.0 | 13.0 / 38.8 | 20.5 / 30.1 |
+| gte-Qwen2-1.5B-instruct | 1.5B | 14.3 / 31.3 | 31.3 / 63.0 | 3.5 / 15.9 | 8.1 / 14.9 |
+| bge-m3 | 568M | 12.4 / 28.2 | 23.8 / 53.8 | 4.6 / 18.3 | 8.7 / 12.5 |
+| [CodeNib (Hybrid)](https://github.com/zhangfw123/CORE-Bench-Eval/issues/1#issuecomment-8151610945) | 137M | — | — | 17.9 / 45.7 | 30.5 / 35.0 |
+
+The CORE-Bench team evaluated [CodeNib (Hybrid)](https://github.com/zhangfw123/CORE-Bench-Eval/issues/1#issuecomment-8151610945) on L2 and L3. It combines BM25 and CodeRankEmbed with reciprocal rank fusion. The [paper](https://aclanthology.org/2026.emnlp-main.1604/) reports the other 15 methods, including BM25 in the appendix.
+
+</details>
+
+<details>
+<summary><strong>Rewritten queries</strong> · 15 methods</summary>
+
+NDCG@10 / Recall@100 (%)
+
+| Method | Params | L2–L3 avg. | L2 | L3 |
+|---|---:|---:|---:|---:|
+| Qwen3-8B-SFT | 8B | **36.8** / 60.7 | **29.2** / 64.0 | **44.4** / 57.4 |
+| Qwen3-4B-SFT | 4B | 35.7 / **61.2** | 27.3 / **64.3** | 44.1 / **58.1** |
+| Qwen3-0.6B-SFT | 0.6B | 32.8 / 55.3 | 25.5 / 58.6 | 40.2 / 52.0 |
+| SweRankEmbed-Large | 7B | 27.7 / 45.6 | 21.7 / 49.7 | 33.6 / 41.5 |
+| e5-mistral-7b-instruct | 7B | 24.6 / 45.9 | 17.4 / 49.9 | 31.8 / 42.0 |
+| F2LLM-v2-8B | 8B | 24.3 / 39.1 | 17.8 / 43.3 | 30.8 / 34.9 |
+| Qwen3-Embedding-4B | 4B | 24.2 / 42.8 | 17.3 / 46.2 | 31.1 / 39.3 |
+| Qwen3-Embedding-8B | 8B | 24.0 / 41.7 | 17.2 / 45.1 | 30.8 / 38.4 |
+| Qwen3-Embedding-0.6B | 0.6B | 23.8 / 42.3 | 16.5 / 45.5 | 31.1 / 39.2 |
+| jina-code-embeddings-1.5b | 1.5B | 21.9 / 42.8 | 14.9 / 46.4 | 28.9 / 39.2 |
+| C2LLM-7B | 7B | 21.5 / 39.6 | 14.5 / 41.4 | 28.4 / 37.8 |
+| CodeRankEmbed | 137M | 20.0 / 34.6 | 13.8 / 37.9 | 26.2 / 31.4 |
+| BM25 | — | 16.8 / 34.0 | 13.8 / 39.3 | 19.8 / 28.7 |
+| gte-Qwen2-1.5B-instruct | 1.5B | 6.9 / 16.9 | 4.3 / 18.2 | 9.5 / 15.7 |
+| bge-m3 | 568M | 5.8 / 13.3 | 3.9 / 15.3 | 7.8 / 11.4 |
+
+</details>
 
 ## Benchmark Overview
 
-CORE-Bench evaluates retrieval at three complementary levels:
+| Level | Retrieval task | Queries | Corpus items |
+|:---|:---|---:|---:|
+| **L1** · Code understanding | Match text and code across 11 retrieval tasks | 172,961 | 2,412,296 |
+| **L2** · Issue-to-edit localization | Find the files or chunks that need editing | 5,061 | 9,377,120 |
+| **L3** · Broader context retrieval | Find related code, tests, docs and configuration | 2,580 | 2,609,581 |
 
-| Level | Goal | Scale reported in the paper |
-|---|---|---:|
-| Level-1: Code Understanding | Foundational text-to-code, code-to-text, code-to-code, hybrid, and competitive-programming retrieval | 172,961 queries; 2,412,296 corpus items |
-| Level-2: Issue-to-Edit Localization | Retrieve files or chunks that must be modified for a requested change | 632 repositories; 5,061 queries; 9,377,120 chunks |
-| Level-3: Broader Context Retrieval | Retrieve auxiliary code, tests, documentation, configuration, and other context needed to complete the change | 97 repositories; 2,580 queries; 2,609,581 chunks |
+L2 covers 632 repositories and L3 covers 97. Rewritten queries use the same code and relevance labels as the original queries.
 
-### Registered Benchmarks
+<details>
+<summary><strong>Registered benchmarks</strong> · CLI names and task groups</summary>
 
 | Benchmark name | Included tasks |
 |---|---|
@@ -50,50 +101,38 @@ CORE-Bench evaluates retrieval at three complementary levels:
 | `CORE_BENCH_LEVEL2_REWRITE` | Rewritten queries for all registered Level-2 tasks |
 | `CORE_BENCH_LEVEL3_REWRITE` | Rewritten queries for all registered Level-3 tasks |
 
-## Repository Layout
+</details>
 
-```text
-CORE-Bench-Eval/
-  instruction/              # Model-family query instructions
-  src/models/               # Dense model backends and MTEB wrappers
-  src/tasks/                # CORE-Bench task loaders
-  collect_results/          # Prediction-to-Excel aggregation
-  scripts/                  # Dense and BM25 benchmark runners
-  run_mteb.py               # Dense retrieval entry point
-  run_bm25.py               # BM25 entry point
+## Quick start
+
+Run the Qwen3 embedding baseline and export scores for the original L2 and L3 queries.
+
+```bash
+git clone https://github.com/zhangfw123/CORE-Bench-Eval.git
+cd CORE-Bench-Eval
 ```
 
-## Environment
+### Environment
 
-The following package versions have been validated with this evaluation pipeline:
+Use a Python environment with a [PyTorch build](https://pytorch.org/get-started/previous-versions/) compatible with your hardware. The reference setup uses PyTorch 2.10.0.
 
-```text
-torch==2.10.0
-transformers==4.57.6
-sentence-transformers==5.1.2
-mteb==1.38.9
-datasets==3.2.0
-bm25s==0.2.14
-pandas==2.3.3
-openpyxl==3.1.5
+```bash
+python -m pip install transformers==4.57.6 sentence-transformers==5.1.2 \
+  mteb==1.38.9 datasets==3.2.0 bm25s==0.2.14 pandas==2.3.3 openpyxl==3.1.5
 ```
 
-## Data Setup
+### Data Setup
 
-Download the benchmark data from [Hugging Face](https://huggingface.co/datasets/zhangfw123/CORE-Bench):
+From the evaluation repository root, use Git LFS to download the [dataset](https://huggingface.co/datasets/zhangfw123/CORE-Bench) into a sibling directory. If you already have a copy, set `CORE_BENCH_DATA_ROOT` to its `data/` directory.
 
 ```bash
 git lfs install
-git clone https://huggingface.co/datasets/zhangfw123/CORE-Bench
+git clone https://huggingface.co/datasets/zhangfw123/CORE-Bench ../CORE-Bench
+export CORE_BENCH_DATA_ROOT="$PWD/../CORE-Bench/data"
 ```
 
-Then point `CORE_BENCH_DATA_ROOT` at the directory containing the packaged Level-2, Level-3, and rewrite data:
-
-```bash
-export CORE_BENCH_DATA_ROOT=/path/to/CORE-Bench/data
-```
-
-The expected layout is:
+<details>
+<summary>Data layout and separate L1 setup</summary>
 
 ```text
 $CORE_BENCH_DATA_ROOT/
@@ -113,16 +152,20 @@ export CORE_BENCH_LEVEL1_ROOT=/path/to/Code-Retrieval-Bench/LEVEL-1
 
 The other nine Level-1 tasks use their revision-pinned MTEB/Hugging Face dataset loaders and the standard Hugging Face cache.
 
-## Dense Retrieval
+</details>
 
-Clone this evaluation repository and enter its root directory:
+### Dense Retrieval
 
 ```bash
-git clone https://github.com/zhangfw123/CORE-Bench-Eval.git
-cd CORE-Bench-Eval
+bash scripts/run_core_bench.sh \
+  Qwen/Qwen3-Embedding-0.6B Qwen3-Embedding-0.6B \
+  CORE_BENCH_LEVEL2 CORE_BENCH_LEVEL3
 ```
 
-Run Qwen3-Embedding-0.6B on Level-2:
+Pass one or more benchmark names. Omitting them runs all five groups, including L1.
+
+<details>
+<summary>Full Python command for Qwen3-Embedding-0.6B on L2</summary>
 
 ```bash
 python run_mteb.py \
@@ -136,20 +179,30 @@ python run_mteb.py \
   --output_dir results/Qwen3-Embedding-0.6B
 ```
 
-The Qwen3 helper runs one or more benchmark groups with the same settings:
+</details>
+
+### BM25
 
 ```bash
-bash scripts/run_core_bench.sh \
-  Qwen/Qwen3-Embedding-0.6B \
-  Qwen3-Embedding-0.6B \
-  CORE_BENCH_LEVEL2 CORE_BENCH_LEVEL3
+python run_bm25.py --benchmark CORE_BENCH_LEVEL2 --output_dir results/bm25
+python run_bm25.py --benchmark CORE_BENCH_LEVEL3 --output_dir results/bm25
 ```
-
-When no benchmark names are supplied, the helper attempts all five registered groups. The corresponding data roots must exist.
 
 ## Outputs
 
-Dense evaluation writes two forms of output:
+Collect predictions into one workbook with overall, per-task and per-query results.
+
+```bash
+python collect_results/collect_core_bench_results.py \
+  --model_dirs results/Qwen3-Embedding-0.6B results/bm25 \
+  --benchmarks CORE_BENCH_LEVEL2 CORE_BENCH_LEVEL3 \
+  --output_file core_bench_results.xlsx
+```
+
+Include only the result directories you ran. Check that each task and repository has predictions for every query.
+
+<details>
+<summary>Prediction files and MTEB results</summary>
 
 ```text
 results/<model>/
@@ -160,31 +213,61 @@ results/<model>/
 
 The flat prediction JSON files are consumed by the result collector. The nested files are standard MTEB task results containing metrics and model metadata.
 
-Collect complete benchmark results from multiple model directories:
+</details>
 
-```bash
-python collect_results/collect_core_bench_results.py \
-  --model_dirs results/Qwen3-Embedding-0.6B results/bm25 \
-  --benchmarks CORE_BENCH_LEVEL2 CORE_BENCH_LEVEL3 \
-  --output_file core_bench_results.xlsx
+## Share results
+
+[Open an issue](https://github.com/zhangfw123/CORE-Bench-Eval/issues/new) with your method, the levels you evaluated, **NDCG@10** and **Recall@100**, and a link to the run instructions or predictions. For a retrieval system, include the encoder and how you combine or rerank candidates.
+
+<details>
+<summary>Repository layout</summary>
+
+```text
+CORE-Bench-Eval/
+  docs/                     # Interactive leaderboard
+  instruction/              # Model-family query instructions
+  src/models/               # Dense model backends and MTEB wrappers
+  src/tasks/                # CORE-Bench task loaders
+  collect_results/          # Prediction-to-Excel aggregation
+  scripts/                  # Dense and BM25 benchmark runners
+  run_mteb.py               # Dense retrieval entry point
+  run_bm25.py               # BM25 entry point
 ```
 
-The collector intentionally requires every task and split in each requested benchmark.
+</details>
 
 ## Citation
 
+[**CORE-Bench: A Comprehensive Benchmark for Code Retrieval in the Era of Agentic Coding**](https://aclanthology.org/2026.emnlp-main.1604/)  
+EMNLP 2026 · [PDF](https://aclanthology.org/2026.emnlp-main.1604.pdf) · [BibTeX](https://aclanthology.org/2026.emnlp-main.1604.bib)
+
 ```bibtex
-@misc{zhang2026corebench,
-  title         = {CORE-Bench: A Comprehensive Benchmark for Code Retrieval in the Era of Agentic Coding},
-  author        = {Fuwei Zhang and Yanzhao Zhang and Mingxin Li and Dingkun Long and Lexiang Hu and Pengjun Xie and Zhao Zhang and Fuzhen Zhuang},
-  year          = {2026},
-  eprint        = {2606.11864},
-  archivePrefix = {arXiv},
-  primaryClass  = {cs.IR},
-  url           = {https://arxiv.org/abs/2606.11864}
+@inproceedings{zhang-etal-2026-core,
+    title = "{CORE}-Bench: A Comprehensive Benchmark for Code Retrieval in the Era of Agentic Coding",
+    author = "Zhang, Fuwei  and
+      Zhang, Yanzhao  and
+      Li, Mingxin  and
+      Long, Dingkun  and
+      Hu, Lexiang  and
+      Xie, Pengjun  and
+      Zhuang, Fuzhen  and
+      Zhang, Zhao",
+    editor = "Lee, Hung-Yi  and
+      Dev, Sunipa  and
+      Li, Junyi Jessy  and
+      Elliott, Desmond",
+    booktitle = "Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing",
+    month = oct,
+    year = "2026",
+    address = "Budapest, Hungary",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2026.emnlp-main.1604/",
+    doi = "10.18653/2026.emnlp-main.1604",
+    pages = "36477--36505",
+    ISBN = "979-8-89176-459-0"
 }
 ```
 
 ## Acknowledgements
 
-This evaluation toolkit is built on the original [MTEB (Massive Text Embedding Benchmark)](https://github.com/embeddings-benchmark/mteb) framework. We thank the MTEB contributors for providing the task abstractions, evaluation interfaces, and retrieval infrastructure.
+CORE-Bench builds on [MTEB](https://github.com/embeddings-benchmark/mteb). We thank the MTEB contributors for the evaluation framework and task interfaces.
