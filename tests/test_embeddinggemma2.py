@@ -61,6 +61,21 @@ class EmbeddingGemma2Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid"):
             inference.encode(model, docs, False, 2)
 
+    def test_literal_media_tokens_stay_in_source_order(self):
+        model = MagicMock()
+        model.device = "cpu"
+        model.max_seq_length = 8192
+        model.prompts = {"Document": "title: none | text: "}
+        model.encode.return_value = torch.eye(2, 768)
+        model.return_value = {"sentence_embedding": torch.eye(3, 768)[2:]}
+        code = "markers = ['<|image|>', '<|video|>', '<|audio|>']"
+        docs = [("", "before"), ("", code), ("", "after")]
+        vectors = inference.encode(model, docs, False, 2)
+        self.assertEqual(model.encode.call_args.args[0], ["before", "after"])
+        self.assertEqual(model.tokenizer.call_args.args[0], ["title: none | text: " + code])
+        self.assertTrue(model.tokenizer.call_args.kwargs["split_special_tokens"])
+        np.testing.assert_array_equal(vectors.argmax(axis=1), [0, 2, 1])
+
     def test_bridge(self):
         adapter = get_model("google/embeddinggemma-2", python="unused")
         self.assertEqual(adapter.mteb_model_meta.embed_dim, 768)

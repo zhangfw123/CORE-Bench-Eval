@@ -185,6 +185,8 @@ python run_mteb.py \
 
 Use the [Google text-only configuration](https://huggingface.co/google/embeddinggemma-2#best-practices) for code retrieval. The encoder uses 270M active text parameters, a context of 8,192 tokens, and all 768 output dimensions. Queries use `CodeRetrieval`, untitled passages use `Document`, and titled passages use the model card's title template. The worker selects BF16 on supported GPUs and FP32 otherwise. FP16 is unsupported.
 
+Code can contain literal strings like `<|image|>`, `<|audio|>` or `<|video|>`. For those inputs the worker uses the model's [text tokenizer](https://huggingface.co/docs/transformers/main_classes/tokenizer) with `split_special_tokens=True` and runs the same Sentence Transformer modules. This keeps the source text intact without requiring media attachments.
+
 Keep the evaluation environment above active. Install a hardware-compatible PyTorch build and the newer model libraries in a separate environment. The example uses the default PyTorch wheel. Set up the data roots as described above.
 
 ```bash

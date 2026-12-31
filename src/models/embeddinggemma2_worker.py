@@ -30,6 +30,34 @@ def load_encoder(model_name, precision, revision=None):
     return model
 
 
+MEDIA_TOKENS = ("<|image|>", "<|audio|>", "<|video|>")
+
+
+def _encode(model, texts, prompt_name, batch_size, pool):
+    return model.encode(
+        texts,
+        prompt_name=prompt_name,
+        batch_size=batch_size,
+        show_progress_bar=False,
+        convert_to_tensor=True,
+        pool=pool,
+    ).float()
+
+
+@torch.inference_mode()
+def _encode_literal(model, text):
+    # Use the same checkpoint, pooling and normalization with text-only tokenization.
+    model.eval()
+    batch = model.tokenizer(
+        [text],
+        split_special_tokens=True,
+        truncation=True,
+        max_length=model.max_seq_length,
+        return_tensors="pt",
+    )
+    return model(batch.to(model.device))["sentence_embedding"][0].float().cpu()
+
+
 def encode(model, texts, query, batch_size, pool=None):
     prompt_name = "CodeRetrieval" if query else "Document"
     # MTEB can supply titles. Apply the full template once for a mixed/titled batch.
@@ -39,14 +67,20 @@ def encode(model, texts, query, batch_size, pool=None):
     elif not query:
         texts = [text for _, text in texts]
 
-    vectors = model.encode(
-        texts,
-        prompt_name=prompt_name,
-        batch_size=batch_size,
-        show_progress_bar=False,
-        convert_to_tensor=True,
-        pool=pool,
-    ).float()
+    # Source files can contain literal media placeholders. The multimodal processor
+    # would demand a corresponding image, audio clip or video before tokenization.
+    literal = [i for i, text in enumerate(texts) if any(token in text for token in MEDIA_TOKENS)]
+    if literal:
+        vectors = torch.empty((len(texts), 768), dtype=torch.float32)
+        media_rows = set(literal)
+        regular = [i for i in range(len(texts)) if i not in media_rows]
+        if regular:
+            vectors[regular] = _encode(model, [texts[i] for i in regular], prompt_name, batch_size, pool).cpu()
+        prefix = model.prompts[prompt_name] if prompt_name else ""
+        for i in literal:
+            vectors[i] = _encode_literal(model, prefix + texts[i])
+    else:
+        vectors = _encode(model, texts, prompt_name, batch_size, pool)
     vectors = torch.nn.functional.normalize(vectors, dim=-1).cpu().numpy()
     if vectors.shape != (len(texts), 768) or not np.isfinite(vectors).all() or not vectors.any(axis=1).all():
         raise ValueError("Invalid EmbeddingGemma 2 output")
