@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set
 
 import pandas as pd
+from openpyxl import Workbook
 
 UNI_MTEB_ROOT = Path(__file__).resolve().parents[1]
 CORE_BENCH_ROOT = UNI_MTEB_ROOT.parent
@@ -138,6 +139,14 @@ BENCHMARKS = {
     },
 }
 
+LEVEL1 = "CORE_BENCH_LEVEL1"
+LEVEL2 = "CORE_BENCH_LEVEL2"
+LEVEL3 = "CORE_BENCH_LEVEL3"
+AVERAGES = {
+    "Original": [LEVEL1, LEVEL2, LEVEL3],
+    "Rewritten": [LEVEL2 + "_REWRITE", LEVEL3 + "_REWRITE"],
+}
+BOARD_METRICS = ["ndcg@10", "recall@100"]
 KS = [10, 20, 100]
 PRIMARY_METRICS = ["ndcg@10", "ndcg@20", "ndcg@100", "recall@10", "recall@100", "hit@10", "acc@10"]
 
@@ -145,7 +154,8 @@ PRIMARY_METRICS = ["ndcg@10", "ndcg@20", "ndcg@100", "recall@10", "recall@100", 
 def calculate_metrics(pred_scores: Dict[str, float], gold_set: Set[str]) -> Dict[str, float]:
     if not gold_set:
         return {}
-    ranked = sorted(pred_scores, key=lambda doc_id: pred_scores[doc_id], reverse=True)
+    # Repository ties keep the prediction order, as in the paper collector.
+    ranked = sorted(pred_scores, key=pred_scores.get, reverse=True)
     results = {"mrr": next((1.0 / (idx + 1) for idx, doc_id in enumerate(ranked) if doc_id in gold_set), 0.0)}
     for k in KS:
         topk = ranked[:k]
@@ -175,42 +185,38 @@ def load_qrels_jsonl(qrels_file: Path) -> Dict[str, Set[str]]:
     return qrels
 
 
-_qrels_cache: Dict[tuple[str, str], Optional[Dict[str, Set[str]]]] = {}
+GradedQrels = Dict[str, Dict[str, int]]
+_qrels_cache: Dict[tuple[str, str], Optional[GradedQrels]] = {}
 _level1_task_cache = {}
 
 
-def load_mteb_level1_qrels(task_name: str, subset: str) -> Dict[str, Set[str]]:
+def load_mteb_level1_qrels(task_name: str, subset: str) -> GradedQrels:
     if task_name not in _level1_task_cache:
         import mteb
 
         task = mteb.get_task(task_name)
         task.load_data()
-        _level1_task_cache[task_name] = task
+        # Keep only judgments across subsets.
+        _level1_task_cache[task_name] = task.relevant_docs
 
-    task = _level1_task_cache[task_name]
-    if task.is_multilingual:
-        relevant_docs = task.relevant_docs[subset]["test"]
-    else:
-        relevant_docs = task.relevant_docs["test"]
+    splits = _level1_task_cache[task_name]
+    relevant_docs = splits["test"] if subset == "default" else splits[subset]["test"]
 
     return {
-        str(query_id): {
-            str(doc_id)
-            for doc_id, score in doc_scores.items()
-            if score > 0
-        }
+        str(query_id): {str(doc_id): int(score) for doc_id, score in doc_scores.items() if score > 0}
         for query_id, doc_scores in relevant_docs.items()
+        if any(score > 0 for score in doc_scores.values())
     }
 
 
-def load_level1_qrels(task_name: str, split: str) -> Optional[Dict[str, Set[str]]]:
+def load_level1_qrels(task_name: str, split: str) -> Optional[GradedQrels]:
     cache_key = (task_name, split)
     if cache_key in _qrels_cache:
         return _qrels_cache[cache_key]
 
     from datasets import load_from_disk
 
-    qrels: Optional[Dict[str, Set[str]]] = None
+    qrels: Optional[GradedQrels] = None
     if task_name == "CPRet":
         path = LEVEL1_ROOT / "CPRet" / f"{split}-qrels"
         if path.exists():
@@ -220,7 +226,7 @@ def load_level1_qrels(task_name: str, split: str) -> Optional[Dict[str, Set[str]
             qrels = {}
             for row in ds:
                 if row["score"] > 0:
-                    qrels.setdefault(str(row["query-id"]), set()).add(str(row["corpus-id"]))
+                    qrels.setdefault(str(row["query-id"]), {})[str(row["corpus-id"])] = int(row["score"])
     elif task_name == "CLARC":
         path = LEVEL1_ROOT / "CLARC" / split
         if path.exists():
@@ -228,7 +234,7 @@ def load_level1_qrels(task_name: str, split: str) -> Optional[Dict[str, Set[str]
             qrels = {}
             for row in ds:
                 if row["relevance"] > 0:
-                    qrels.setdefault(str(row["query_id"]), set()).add(str(row["code_id"]))
+                    qrels.setdefault(str(row["query_id"]), {})[str(row["code_id"])] = int(row["relevance"])
     elif task_name in LEVEL1_TASK_TO_SUBSETS:
         qrels = load_mteb_level1_qrels(task_name, split)
 
@@ -243,6 +249,62 @@ def prediction_candidates(model_dir: Path, task_name: str, split: str) -> list[P
     ]
 
 
+def read_mteb_subsets(model_dir: Path, task: str, splits: List[str]) -> list[dict]:
+    """Use the same scores.test entries as the paper, including the BM25 layout."""
+    paths = list(model_dir.glob(f"*/*/{task}.json"))
+    if not paths:
+        return []
+    if len(paths) > 1:
+        raise ValueError(f"Multiple MTEB results for {task} in {model_dir}. Use one revision per directory.")
+    path = paths[0]
+    result = json.loads(path.read_text(encoding="utf-8"))
+    entries = result["scores"]["test"]
+    if result.get("task_name", task) != task:
+        raise ValueError(f"Unexpected MTEB task in {path}")
+    rows = []
+    for entry in entries:
+        split = entry.get("hf_subset", "default")
+        row = {"Split": split, "Source": "MTEB"}
+        for metric in PRIMARY_METRICS:
+            value = entry.get(metric.replace("@", "_at_"))
+            if value is not None:
+                if not math.isfinite(value) or not 0 <= value <= 1:
+                    raise ValueError(f"Invalid {metric} for {split} in {path}")
+                row[metric] = value
+            elif metric in BOARD_METRICS:
+                raise ValueError(f"Missing {metric} for {split} in {path}")
+        rows.append(row)
+    if sorted(row["Split"] for row in rows) != sorted(splits):
+        raise ValueError(f"Expected one test score for every {task} subset in {path}")
+    return rows
+
+
+def check_coverage(predictions, qrels, path):
+    missing = qrels.keys() - predictions.keys()
+    if missing or not qrels:
+        raise ValueError(f"{path}: {len(qrels)} labeled queries, {len(missing)} missing predictions")
+
+
+def score_level1(predictions, qrels: GradedQrels):
+    # MTEB 1.38.9 RetrievalEvaluator.evaluate uses graded TREC NDCG and TREC ties.
+    import pytrec_eval
+
+    cutoffs = ",".join(map(str, KS))
+    measures = {f"ndcg_cut.{cutoffs}", f"recall.{cutoffs}", f"P.{cutoffs}", "recip_rank"}
+    scores = pytrec_eval.RelevanceEvaluator(qrels, measures).evaluate(predictions)
+    for uid in qrels:
+        values = scores[uid]
+        metrics = {"mrr": values["recip_rank"]}
+        for k in KS:
+            recall = values[f"recall_{k}"]
+            metrics[f"ndcg@{k}"] = values[f"ndcg_cut_{k}"]
+            metrics[f"recall@{k}"] = recall
+            metrics[f"precision@{k}"] = values[f"P_{k}"]
+            metrics[f"hit@{k}"] = float(recall > 0)
+            metrics[f"acc@{k}"] = float(recall == 1)
+        yield uid, metrics
+
+
 def collect_mteb_task(model_name: str, model_dir: Path, benchmark_name: str, task_name: str, splits: List[str]) -> Optional[List[dict]]:
     split_files = {}
     for split in splits:
@@ -255,14 +317,13 @@ def collect_mteb_task(model_name: str, model_dir: Path, benchmark_name: str, tas
     for split, pred_file in split_files.items():
         qrels = load_level1_qrels(task_name, split)
         if qrels is None:
-            return None
+            raise FileNotFoundError(f"Missing L1 judgments for {task_name}/{split} under {LEVEL1_ROOT}")
         with open(pred_file, encoding="utf-8") as f:
             predictions = json.load(f)
-        for query_id, pred_scores in predictions.items():
-            metrics = calculate_metrics(pred_scores, qrels.get(str(query_id), set()))
-            if metrics:
-                metrics.update({"model": model_name, "benchmark": benchmark_name, "task": task_name, "split": split, "query_id": query_id})
-                rows.append(metrics)
+        check_coverage(predictions, qrels, pred_file)
+        for query_id, metrics in score_level1(predictions, qrels):
+            metrics.update(model=model_name, benchmark=benchmark_name, task=task_name, split=split, query_id=query_id)
+            rows.append(metrics)
     return rows or None
 
 
@@ -287,6 +348,7 @@ def collect_jsonl_task(model_name: str, model_dir: Path, benchmark_name: str, ta
         qrels = load_qrels_jsonl(data_dir / repo / "qrels.jsonl")
         with open(pred_file, encoding="utf-8") as f:
             predictions = json.load(f)
+        check_coverage(predictions, qrels, pred_file)
         for query_id, pred_scores in predictions.items():
             metrics = calculate_metrics(pred_scores, qrels.get(str(query_id), set()))
             if metrics:
@@ -295,59 +357,116 @@ def collect_jsonl_task(model_name: str, model_dir: Path, benchmark_name: str, ta
     return rows or None
 
 
-def collect_model_data(model_name: str, model_dir: Path, benchmark_names: List[str]) -> pd.DataFrame:
-    all_rows = []
+def collect_model_data(model_name: str, model_dir: Path, benchmark_names: List[str], *, rescore_l1=False):
+    query_rows, native = [], []
     for benchmark_name in benchmark_names:
         cfg = BENCHMARKS[benchmark_name]
         for task_name in cfg["tasks"]:
             if cfg["type"] == "mteb":
-                rows = collect_mteb_task(model_name, model_dir, benchmark_name, task_name, cfg["task_to_splits"][task_name])
+                splits = cfg["task_to_splits"][task_name]
+                if not rescore_l1:
+                    scores = read_mteb_subsets(model_dir, task_name, splits)
+                    if scores:
+                        for score in scores:
+                            score.update(Model=model_name, Benchmark=benchmark_name, Task=task_name)
+                        native.extend(scores)
+                        continue
+                rows = collect_mteb_task(model_name, model_dir, benchmark_name, task_name, splits)
             else:
                 rows = collect_jsonl_task(
-                    model_name,
-                    model_dir,
-                    benchmark_name,
-                    task_name,
-                    cfg["data_root"],
-                    cfg["task_to_dir"][task_name],
+                    model_name, model_dir, benchmark_name, task_name,
+                    cfg["data_root"], cfg["task_to_dir"][task_name],
                 )
             if rows:
-                all_rows.extend(rows)
-    return pd.DataFrame(all_rows)
+                query_rows.extend(rows)
+    return pd.DataFrame(query_rows), native
 
 
-def build_overall_table(df: pd.DataFrame, models: List[str], benchmark_names: List[str]) -> pd.DataFrame:
+def build_subset_table(df: pd.DataFrame, native: list[dict]) -> pd.DataFrame:
+    records = list(native)
+    if not df.empty:
+        keys = ["benchmark", "model", "task", "split"]
+        for (level, model, task, split), group in df.groupby(keys, sort=False):
+            # MTEB rounds each subset score before it is written to the task JSON.
+            if level == LEVEL1:
+                metrics = {m: round(sum(group[m]) / len(group), 5) for m in PRIMARY_METRICS}
+            else:
+                metrics = group[PRIMARY_METRICS].mean().to_dict()
+            records.append({
+                "Benchmark": level, "Model": model, "Task": task, "Split": split,
+                "Source": "Predictions", "Queries": len(group), **metrics,
+            })
+    columns = ["Benchmark", "Model", "Task", "Split", "Source", "Queries", *PRIMARY_METRICS]
+    return pd.DataFrame(records, columns=columns)
+
+
+def macro_average(group: pd.DataFrame) -> dict:
+    # Native task JSONs do not carry query counts. Never report a partial count.
+    queries = group["Queries"]
+    return {
+        "Queries": int(queries.sum()) if queries.notna().all() else None,
+        **group[PRIMARY_METRICS].mean(skipna=False).to_dict(),
+    }
+
+
+def build_task_table(subsets: pd.DataFrame) -> pd.DataFrame:
     records = []
-    for benchmark_name in benchmark_names:
-        for model in models:
-            sub = df[(df["benchmark"] == benchmark_name) & (df["model"] == model)]
-            row = {"Benchmark": benchmark_name, "Model": model, "Queries": int(sub["query_id"].nunique()) if not sub.empty else 0}
-            for metric in PRIMARY_METRICS:
-                row[metric] = sub[metric].mean() if not sub.empty else float("nan")
-            records.append(row)
+    for (level, model, task), group in subsets.groupby(["Benchmark", "Model", "Task"], sort=False):
+        records.append({
+            "Benchmark": level, "Task": task, "Model": model, "Subsets": len(group), **macro_average(group),
+        })
     return pd.DataFrame(records)
 
 
-def build_task_table(df: pd.DataFrame, benchmark_name: str, models: List[str]) -> pd.DataFrame:
+def build_overall_table(tasks: pd.DataFrame) -> pd.DataFrame:
     records = []
-    for task in BENCHMARKS[benchmark_name]["tasks"]:
-        tdf = df[(df["benchmark"] == benchmark_name) & (df["task"] == task)]
-        for model in models:
-            mdf = tdf[tdf["model"] == model]
-            row = {"Benchmark": benchmark_name, "Task": task, "Model": model, "Queries": int(mdf["query_id"].nunique()) if not mdf.empty else 0}
-            for metric in PRIMARY_METRICS:
-                row[metric] = mdf[metric].mean() if not mdf.empty else float("nan")
-            records.append(row)
+    for (level, model), group in tasks.groupby(["Benchmark", "Model"], sort=False):
+        expected = BENCHMARKS[level]["tasks"]
+        complete = set(group["Task"]) == set(expected)
+        if not complete:
+            missing = sorted(set(expected) - set(group["Task"]))
+            print(f"[Warning] {model} {level} missing {missing}. Only reporting completed tasks.")
+        records.append({
+            "Benchmark": level, "Model": model, "Tasks": f"{len(group)}/{len(expected)}",
+            "Complete": complete, **macro_average(group),
+        })
     return pd.DataFrame(records)
 
 
-def export_to_excel(df: pd.DataFrame, output_file: Path, benchmark_names: List[str], models: List[str]) -> None:
+def build_leaderboard(overall: pd.DataFrame) -> pd.DataFrame:
+    records = []
+    for model, group in overall[overall["Complete"]].groupby("Model", sort=False):
+        scores = group.set_index("Benchmark")[BOARD_METRICS]
+        for name, levels in AVERAGES.items():
+            if all(level in scores.index for level in levels):
+                scores.loc[name] = scores.loc[levels].mean()
+        for level, row in scores.iterrows():
+            records.append({"Model": model, "Group": level, **(row * 100).to_dict()})
+    return pd.DataFrame(records, columns=["Model", "Group", *BOARD_METRICS])
+
+
+def export_to_excel(df: pd.DataFrame, output_file: Path, native: list[dict]) -> None:
+    subsets = build_subset_table(df, native)
+    tasks = build_task_table(subsets)
+    overall = build_overall_table(tasks)
+    leaderboard = build_leaderboard(overall)
+    print(leaderboard.to_string(index=False, float_format="{:.1f}".format))
+
     output_file.parent.mkdir(parents=True, exist_ok=True)
-    with pd.ExcelWriter(output_file, engine="openpyxl") as writer:
-        build_overall_table(df, models, benchmark_names).to_excel(writer, sheet_name="Overall", index=False)
-        task_tables = [build_task_table(df, benchmark_name, models) for benchmark_name in benchmark_names]
-        pd.concat(task_tables, ignore_index=True).to_excel(writer, sheet_name="ByTask", index=False)
-        df.to_excel(writer, sheet_name="PerQuery", index=False)
+    # Stream large L1 exports and keep Excel's row limit for multi-model runs.
+    workbook = Workbook(write_only=True)
+    tables = {"Overall": overall, "ByTask": tasks, "BySubset": subsets, "Leaderboard": leaderboard}
+    if not df.empty:
+        tables["PerQuery"] = df
+    for name, table in tables.items():
+        sheet = workbook.create_sheet(name)
+        sheet.append(list(table.columns))
+        for i, values in enumerate(table.itertuples(index=False, name=None)):
+            if i and i % 1_048_575 == 0:
+                sheet = workbook.create_sheet(f"{name}_{i // 1_048_575 + 1}")
+                sheet.append(list(table.columns))
+            sheet.append(values)
+    workbook.save(output_file)
 
 
 def parse_args():
@@ -359,6 +478,7 @@ def parse_args():
     parser.add_argument("--postfix", default="", help="Optional suffix appended to model directory names")
     parser.add_argument("--output_file", default="core_bench_results.xlsx")
     parser.add_argument("--benchmarks", nargs="+", choices=list(BENCHMARKS), default=list(BENCHMARKS))
+    parser.add_argument("--rescore_l1", action="store_true", help="Use flat L1 predictions even when MTEB scores exist")
     return parser.parse_args()
 
 
@@ -382,21 +502,24 @@ def main() -> None:
         sys.exit(1)
 
     all_dfs = []
+    native = []
     for model_name, model_dir in model_dirs.items():
-        df = collect_model_data(model_name, model_dir, args.benchmarks)
-        if df.empty:
+        df, subsets = collect_model_data(model_name, model_dir, args.benchmarks, rescore_l1=args.rescore_l1)
+        if df.empty and not subsets:
             print(f"[Warning] no complete CORE-Bench tasks found for {model_name}")
             continue
-        print(f"{model_name}: collected {len(df)} per-query rows")
-        all_dfs.append(df)
+        print(f"{model_name}: {len(df)} per-query rows, {len(subsets)} MTEB subset scores")
+        native.extend(subsets)
+        if not df.empty:
+            all_dfs.append(df)
 
-    if not all_dfs:
+    if not all_dfs and not native:
         print("Error: no results collected", file=sys.stderr)
         sys.exit(1)
 
-    combined = pd.concat(all_dfs, ignore_index=True)
+    combined = pd.concat(all_dfs, ignore_index=True) if all_dfs else pd.DataFrame()
     output_file = Path(args.output_file)
-    export_to_excel(combined, output_file, args.benchmarks, sorted(model_dirs))
+    export_to_excel(combined, output_file, native)
     print(f"Saved: {output_file}")
 
 
