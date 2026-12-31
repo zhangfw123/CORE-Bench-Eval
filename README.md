@@ -25,10 +25,10 @@
 | 4 | Qwen3-Embedding-8B | 42.2 | 62.1 | 8B |
 | 5 | Qwen3-Embedding-4B | 41.3 | 61.5 | 4B |
 
-[**Compare all 16 methods →**](https://zhangfw123.github.io/CORE-Bench-Eval/#all) &nbsp;·&nbsp; [Embedding only](https://zhangfw123.github.io/CORE-Bench-Eval/#embedding) &nbsp;·&nbsp; [Embedding + harness](https://zhangfw123.github.io/CORE-Bench-Eval/#harness)
+[**Compare all 17 methods →**](https://zhangfw123.github.io/CORE-Bench-Eval/#all) &nbsp;·&nbsp; [Embedding only](https://zhangfw123.github.io/CORE-Bench-Eval/#embedding) &nbsp;·&nbsp; [Embedding + harness](https://zhangfw123.github.io/CORE-Bench-Eval/#harness)
 
 <details>
-<summary><strong>Original queries</strong> · 16 methods</summary>
+<summary><strong>Original queries</strong> · 17 methods</summary>
 
 NDCG@10 / Recall@100 (%)
 
@@ -38,7 +38,8 @@ NDCG@10 / Recall@100 (%)
 | Qwen3-4B-SFT | 4B | 46.4 / 72.7 | 59.8 / 90.5 | 30.3 / 66.0 | 49.2 / **61.6** |
 | Qwen3-0.6B-SFT | 0.6B | 43.0 / 68.1 | 58.1 / 90.3 | 26.5 / 59.4 | 44.5 / 54.4 |
 | Qwen3-Embedding-8B | 8B | 42.2 / 62.1 | 71.7 / **96.9** | 20.3 / 48.0 | 34.4 / 41.5 |
-| Qwen3-Embedding-4B | 4B | 41.3 / 61.5 | **72.7** / **96.9** | 18.3 / 46.9 | 32.8 / 40.8 |
+| Qwen3-Embedding-4B | 4B | 41.3 / 61.5 | 72.7 / **96.9** | 18.3 / 46.9 | 32.8 / 40.8 |
+| [EmbeddingGemma 2](#embeddinggemma-2) | 270M | 41.1 / 54.0 | **83.9** / 95.8 | 13.5 / 36.7 | 25.9 / 29.5 |
 | C2LLM-7B | 7B | 40.7 / 60.9 | 72.4 / 96.7 | 16.7 / 44.9 | 32.9 / 41.0 |
 | F2LLM-v2-8B | 8B | 38.9 / 58.3 | 63.8 / 91.9 | 19.0 / 45.8 | 33.8 / 37.2 |
 | Qwen3-Embedding-0.6B | 0.6B | 38.8 / 60.1 | 66.9 / 94.7 | 17.0 / 45.5 | 32.6 / 40.2 |
@@ -51,12 +52,12 @@ NDCG@10 / Recall@100 (%)
 | bge-m3 | 568M | 12.4 / 28.2 | 23.8 / 53.8 | 4.6 / 18.3 | 8.7 / 12.5 |
 | [CodeNib (Hybrid)](https://github.com/zhangfw123/CORE-Bench-Eval/issues/1#issuecomment-8151610945) | 137M | — | — | 17.9 / 45.7 | 30.5 / 35.0 |
 
-The CORE-Bench team evaluated [CodeNib (Hybrid)](https://github.com/zhangfw123/CORE-Bench-Eval/issues/1#issuecomment-8151610945) on L2 and L3. It combines BM25 and CodeRankEmbed with reciprocal rank fusion. The [paper](https://aclanthology.org/2026.emnlp-main.1604/) reports the other 15 methods, including BM25 in the appendix.
+The CORE-Bench team evaluated [CodeNib (Hybrid)](https://github.com/zhangfw123/CORE-Bench-Eval/issues/1#issuecomment-8151610945) on L2 and L3. It combines BM25 and CodeRankEmbed with reciprocal rank fusion. The team also evaluated [EmbeddingGemma 2](#embeddinggemma-2) across all five groups. The [paper](https://aclanthology.org/2026.emnlp-main.1604/) reports the other 15 methods, including BM25 in the appendix.
 
 </details>
 
 <details>
-<summary><strong>Rewritten queries</strong> · 15 methods</summary>
+<summary><strong>Rewritten queries</strong> · 16 methods</summary>
 
 NDCG@10 / Recall@100 (%)
 
@@ -74,6 +75,7 @@ NDCG@10 / Recall@100 (%)
 | jina-code-embeddings-1.5b | 1.5B | 21.9 / 42.8 | 14.9 / 46.4 | 28.9 / 39.2 |
 | C2LLM-7B | 7B | 21.5 / 39.6 | 14.5 / 41.4 | 28.4 / 37.8 |
 | CodeRankEmbed | 137M | 20.0 / 34.6 | 13.8 / 37.9 | 26.2 / 31.4 |
+| [EmbeddingGemma 2](#embeddinggemma-2) | 270M | 18.7 / 32.6 | 13.3 / 36.6 | 24.2 / 28.5 |
 | BM25 | — | 16.8 / 34.0 | 13.8 / 39.3 | 19.8 / 28.7 |
 | gte-Qwen2-1.5B-instruct | 1.5B | 6.9 / 16.9 | 4.3 / 18.2 | 9.5 / 15.7 |
 | bge-m3 | 568M | 5.8 / 13.3 | 3.9 / 15.3 | 7.8 / 11.4 |
@@ -182,6 +184,10 @@ python run_mteb.py \
 </details>
 
 ### EmbeddingGemma 2
+
+We evaluated [google/embeddinggemma-2](https://huggingface.co/google/embeddinggemma-2/tree/f9972ac22e696a105c482202646979e33e4b5a1e) in BF16 using the 270M text encoder of the 740M model. We split the full run across eight devices, reused embeddings for identical inputs and ranked candidates by FP32 cosine similarity. We used the repository's [collector](collect_results/collect_core_bench_results.py) to calculate the leaderboard metrics. Batch size and tie ordering can cause small score differences.
+
+L1 covers all 11 tasks in the current [task registry](src/custom_benchmarks.py). The 178,953 labeled queries differ from the published count of 172,961 shown above. This run includes 6,000 CodeSearchNetRetrieval queries and excludes eight CPRet queries with no positive labels. Each query set (original and rewritten) covers 5,061 L2 and 2,580 L3 queries.
 
 Use the [Google text-only configuration](https://huggingface.co/google/embeddinggemma-2#best-practices) for code retrieval. The encoder uses 270M active text parameters, a context of 8,192 tokens, and all 768 output dimensions. Queries use `CodeRetrieval`, untitled passages use `Document`, and titled passages use the model card's title template. The worker selects BF16 on supported GPUs and FP32 otherwise. FP16 is unsupported.
 

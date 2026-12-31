@@ -226,6 +226,10 @@
     on original L2 and L3 queries. Its retrieval harness combines BM25 and CodeRankEmbed (137M) using equal-weight RRF (k = 60).
     A dash marks an unreported score.
   </p>
+  <p class="note" id="gemma-note">
+    We evaluated <a href="https://github.com/zhangfw123/CORE-Bench-Eval#embeddinggemma-2">EmbeddingGemma 2</a>
+    with the 270M text encoder (740M total), 768 dimensions and the CodeRetrieval prompt. L1 uses the current task registry (178,953 labeled queries).
+  </p>
   <p class="note" id="embedding-note" hidden>
     This category includes base and fine-tuned encoders that rank candidates by embedding similarity alone.
   </p>
@@ -238,6 +242,7 @@
   // Each pair is [NDCG@10, Recall@100] in percent. null means unreported.
   const models = [
     ["BM25",                       "-",     [22.7, 45.3], [34.7, 67.0], [13.0, 38.8], [20.5, 30.1], [16.8, 34.0], [13.8, 39.3], [19.8, 28.7]],
+    ["EmbeddingGemma 2",           "270M",  [41.1, 54.0], [83.9, 95.8], [13.5, 36.7], [25.9, 29.5], [18.7, 32.6], [13.3, 36.6], [24.2, 28.5]],
     ["CodeRankEmbed",              "137M",  [27.3, 46.7], [47.4, 78.6], [12.1, 32.9], [22.5, 28.6], [20.0, 34.6], [13.8, 37.9], [26.2, 31.4]],
     ["CodeNib (Hybrid)",           "137M",  null,         null,         [17.9, 45.7], [30.5, 35.0], null,         null,         null],
     ["bge-m3",                     "568M",  [12.4, 28.2], [23.8, 53.8], [ 4.6, 18.3], [ 8.7, 12.5], [ 5.8, 13.3], [ 3.9, 15.3], [ 7.8, 11.4]],
@@ -294,6 +299,7 @@
     })).filter(s => category === 'all' || s.type === category);
     document.querySelector('.count').textContent = scores.length + (scores.length === 1 ? ' method' : ' methods');
     document.querySelector('#codenib').hidden = category === 'embedding';
+    document.querySelector('#gemma-note').hidden = category === 'harness';
     document.querySelector('#embedding-note').hidden = category !== 'embedding';
     const available = headings.map((_, i) => scores.some(s => s.values[i] !== null));
     if (!available[column]) {
