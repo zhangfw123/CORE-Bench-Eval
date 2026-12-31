@@ -72,6 +72,8 @@ def evaluate(
             queries = self.queries[hf_subset][split]
             relevant_docs = self.relevant_docs[hf_subset][split]
 
+        if hasattr(model, "prepare_core_corpus"):
+            corpus = model.prepare_core_corpus(corpus)
         scores[hf_subset] = self._evaluate_subset(
             retriever,
             corpus,
@@ -207,9 +209,9 @@ class EvalArguments:
         default=False,
         metadata={"help": "Use MTEB native sentence-transformer loader"},
     )
-    model_type: str = field(
-        default="qwen3",
-        metadata={"help": "Model type used by src.models.my_mteb_emb_model"},
+    model_type: Optional[str] = field(
+        default=None,
+        metadata={"help": "Dense model backend, e.g. qwen3 or embeddinggemma2"},
     )
     encode_kwargs: Optional[str] = field(
         default=None,
@@ -224,10 +226,17 @@ class EvalArguments:
     tasks: Optional[str] = field(default=None, metadata={"help": "Comma-separated CORE task names"})
     only_load: bool = field(default=False, metadata={"help": "Only load selected task data"})
     load_model: bool = field(default=False, metadata={"help": "Load model when --only_load is set"})
-    batch_size: int = field(default=128, metadata={"help": "Batch size for encode_kwargs"})
-    precision: str = field(default="fp16", metadata={"help": "fp16, bf16, fp32, amp_fp16, amp_bf16"})
+    batch_size: Optional[int] = field(default=None, metadata={"help": "Batch size for encode_kwargs"})
+    precision: Optional[str] = field(default=None, metadata={"help": "fp16, bf16, fp32, amp_fp16, amp_bf16 or auto for EmbeddingGemma 2"})
 
     def __post_init__(self):
+        if self.model_type is None:
+            self.model_type = "embeddinggemma2" if self.model == "google/embeddinggemma-2" else "qwen3"
+        gemma = self.model_type == "embeddinggemma2"
+        if self.batch_size is None:
+            self.batch_size = 8 if gemma else 128
+        if self.precision is None:
+            self.precision = "auto" if gemma else "fp16"
         if isinstance(self.tasks, str):
             self.tasks = [task for task in self.tasks.split(",") if task]
         for field_name in ("model_kwargs", "encode_kwargs", "run_kwargs"):
@@ -261,11 +270,20 @@ def select_tasks(args: EvalArguments):
 
 def get_model(
     model_name: str,
-    model_type: str = "qwen3",
+    model_type: str | None = None,
     in_mteb: bool = False,
-    precision: str = "fp16",
+    precision: str | None = None,
     **kwargs,
 ):
+    if model_type == "embeddinggemma2" or (model_type is None and model_name == "google/embeddinggemma-2"):
+        if in_mteb:
+            raise ValueError("Remove --mteb_model to use the EmbeddingGemma 2 code prompts")
+        from src.models.embeddinggemma2 import EmbeddingGemma2
+
+        return EmbeddingGemma2(model_name, precision=precision or "auto", **kwargs)
+
+    model_type = model_type or "qwen3"
+    precision = precision or "fp16"
     if in_mteb:
         from mteb.model_meta import sentence_transformers_loader
 
@@ -298,7 +316,7 @@ def run_eval(model, tasks: list, args: EvalArguments):
     Path(args.output_dir).mkdir(parents=True, exist_ok=True)
 
     started = False
-    if torch.cuda.device_count() > 1 and hasattr(model, "start"):
+    if (args.model_type == "embeddinggemma2" or torch.cuda.device_count() > 1) and hasattr(model, "start"):
         model.start()
         started = True
 
@@ -351,6 +369,9 @@ def main():
         **args.model_kwargs,
     )
     if args.only_load:
+        if args.model_type == "embeddinggemma2":
+            model.start()
+            model.stop()
         return
 
     run_eval(model, tasks, args)

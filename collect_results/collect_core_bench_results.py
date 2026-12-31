@@ -274,7 +274,10 @@ def collect_jsonl_task(model_name: str, model_dir: Path, benchmark_name: str, ta
     split_files = {}
     for repo in repos:
         split = f"test_{repo}"
-        pred_file = next((path for path in prediction_candidates(model_dir, task_name, split) if path.exists()), None)
+        candidates = prediction_candidates(model_dir, task_name, split)
+        # run_mteb.py and run_bm25.py include the default HF subset in repository filenames.
+        candidates.append(model_dir / f"{task_name}_default_{split}_predictions.json")
+        pred_file = next((path for path in candidates if path.exists()), None)
         if pred_file is None:
             return None
         split_files[repo] = pred_file

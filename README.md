@@ -181,6 +181,35 @@ python run_mteb.py \
 
 </details>
 
+### EmbeddingGemma 2
+
+Use the [Google text-only configuration](https://huggingface.co/google/embeddinggemma-2#best-practices) for code retrieval. The encoder uses 270M active text parameters, a context of 8,192 tokens, and all 768 output dimensions. Queries use `CodeRetrieval`, untitled passages use `Document`, and titled passages use the model card's title template. The worker selects BF16 on supported GPUs and FP32 otherwise. FP16 is unsupported.
+
+Keep the evaluation environment above active. Install a hardware-compatible PyTorch build and the newer model libraries in a separate environment. The example uses the default PyTorch wheel. Set up the data roots as described above.
+
+```bash
+python -m venv .venv/embeddinggemma2
+export EMBEDDINGGEMMA_PYTHON="$PWD/.venv/embeddinggemma2/bin/python"
+"$EMBEDDINGGEMMA_PYTHON" -m pip install torch==2.10.0
+"$EMBEDDINGGEMMA_PYTHON" -m pip install sentence-transformers==6.3.0 transformers==5.27.1
+
+bash scripts/run_core_bench.sh google/embeddinggemma-2 embeddinggemma-2 \
+  CORE_BENCH_LEVEL2 CORE_BENCH_LEVEL3
+```
+
+Omit the group names to run all five groups. The helper retains the top 50,000 results before filtering for L2 and L3. L1 has no query-specific filter and uses the largest MTEB cutoff of 1,000. Use `CUDA_VISIBLE_DEVICES` to limit the devices used by the Sentence Transformers worker pool. Reduce `EMBEDDINGGEMMA_BATCH_SIZE` from its default of 8 if memory is limited.
+
+For a local snapshot set `CORE_BENCH_MODEL_TYPE=embeddinggemma2` when invoking the helper, or pass `--model_type embeddinggemma2` directly. To pin a model revision, use the standard entry point.
+
+```bash
+python run_mteb.py \
+  --model google/embeddinggemma-2 --model_type embeddinggemma2 \
+  --model_kwargs '{"revision":"f9972ac22e696a105c482202646979e33e4b5a1e"}' \
+  --benchmark CORE_BENCH_LEVEL2 --precision auto --batch_size 8 \
+  --run_kwargs '{"save_predictions":true,"top_k":50000}' \
+  --output_dir results/embeddinggemma-2
+```
+
 ### BM25
 
 ```bash
