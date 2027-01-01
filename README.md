@@ -234,6 +234,38 @@ python run_bm25.py --benchmark CORE_BENCH_LEVEL2 --output_dir results/bm25
 python run_bm25.py --benchmark CORE_BENCH_LEVEL3 --output_dir results/bm25
 ```
 
+### ClickHouse Loom
+
+[`run_loom.py`](run_loom.py) evaluates original L2 and L3 queries against a running [Loom](https://github.com/ClickHouse/loom) server. Use the [benchmark data](#data-setup) and a Git version with `git check-attr --source` (tested with Git 2.43). Set `GITHUB_TOKEN` for the Multi-SWE-bench pull request lookups and `LOOM_API_KEY` if your server requires authentication.
+
+To start [Loom Lite](https://github.com/ClickHouse/loom/blob/f6e538fef6eae07265a846c784784ddaad95ab49/lite/README.md) with local BGE-small-en-v1.5 and the default router, run the following from the evaluation repository.
+
+```bash
+git clone https://github.com/ClickHouse/loom.git ../loom
+mkdir -p loom-work
+export LOOM_CODE_LOCAL_ROOTS="$PWD/loom-work"
+(cd ../loom && git checkout f6e538fe && uv sync --frozen && \
+  uv pip install "chdb-core==26.12.0" "fastembed>=0.9.1,<0.10" "onnxruntime>=1.23" \
+    "pillow==13.0.0" "tokenizers>=0.23.2" && \
+  uv run --no-sync loom lite --ephemeral --port 7777 --local-llm off)
+```
+
+Wait for Lite to be ready, then use a second terminal in the evaluation repository. Use a fresh output directory. For a short check, add `--repos pallets__flask,psf__requests --limit 1` and select only the two Verified tasks with `--tasks CORE_L2_SWEBenchVerifiedRetrieval,CORE_L3_SWEBenchVerifiedRetrieval`.
+
+```bash
+python -m pip install requests pyarrow tree-sitter==0.27.0 tree-sitter-python==0.25.0
+python run_loom.py --benchmark CORE_BENCH_LEVEL2 CORE_BENCH_LEVEL3 \
+  --work_dir loom-work --base_url http://127.0.0.1:7777 --output_dir results/loom
+```
+
+Adding a checkout with `code.repo.add` requires Loom’s [repository job sandbox](https://github.com/ClickHouse/loom/blob/f6e538fef6eae07265a846c784784ddaad95ab49/docs/features/code-index/repositories.md#self-service-repositories). Check `loom doctor` if you get `SANDBOX_UNAVAILABLE`. For repositories already indexed by the operator, pass `--preindexed namespaces.json`. This file maps full base commit hashes to existing namespaces, e.g. `{"7ee9ceb71e868944a46e1ff00b506772a53a4f1d": "cb-flask"}`. The runner leaves these namespaces intact.
+
+1. Resolve each issue’s repository and base commit from the upstream dataset or pull request. Index only that commit and wait for the matching Git head and full embedding coverage.
+2. Send the original text to `code.search` with `fresh=true`, `bodies=none`, `top_k=25` and `deadline_ms=60000`. Reuse hits for the same issue and query text across levels.
+3. Reconstruct [source chunks](src/core_bench_chunks.py) and match complete texts to each level’s eligible IDs. For each hit in order, sort overlapping chunks in the same file by descending line-range IoU, then ascending start line, end line and ID. Keep the first occurrence of each ID and page until 100 distinct chunks or exhaustion. Never pad a short list.
+
+For three issues the published candidate texts match [different Git trees](run_loom.py) from the upstream base. The runner uses these trees only to recover candidate positions. It records both commits in `loom_run_log.jsonl`. A missing commit or candidate, a stale or mismatched snapshot, a partial response or a timed-out search leg stops the run before it writes prediction files. Score the resulting `<task>_test_<repo>_predictions.json` files with the [official collector](#outputs).
+
 ## Leaderboard scoring
 
 The [collector](collect_results/README.md) follows the paper's scoring procedure. Each task has the same weight within a level.
