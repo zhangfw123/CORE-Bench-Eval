@@ -15,15 +15,17 @@
 
 ## Leaderboard
 
-**Top 5** on original queries, ranked by mean NDCG@10. Scores are L1–L3 averages (%).
+**Top 5** on original queries, ranked by NDCG@10. Each score is the mean of L2 and L3 (%).
 
 | Rank | Method | NDCG@10 ↑ | Recall@100 ↑ | Params |
 |:---:|:---|---:|---:|---:|
-| 🥇 | **Qwen3-8B-SFT** | **48.7** | **73.4** | 8B |
-| 🥈 | Qwen3-4B-SFT | 46.4 | 72.7 | 4B |
-| 🥉 | Qwen3-0.6B-SFT | 43.0 | 68.1 | 0.6B |
-| 4 | Qwen3-Embedding-8B | 42.2 | 62.1 | 8B |
-| 5 | Qwen3-Embedding-4B | 41.3 | 61.5 | 4B |
+| 🥇 | **Qwen3-8B-SFT** | **41.5** | **63.9** | 8B |
+| 🥈 | Qwen3-4B-SFT | 39.8 | 63.8 | 4B |
+| 🥉 | [Lupa 68M](https://github.com/zhangfw123/CORE-Bench-Eval/issues/3) † | 36.2 | 53.6 | 68M |
+| 4 | Qwen3-0.6B-SFT | 35.5 | 56.9 | 0.6B |
+| 5 | [ClickHouse Loom](https://github.com/zhangfw123/CORE-Bench-Eval/issues/2) | 34.1 | 44.9 | 33M |
+
+† We kept all 5,061 L2 queries for Lupa. [The author found 97 of them in the training data](https://github.com/zhangfw123/CORE-Bench-Eval/issues/3#issuecomment-8280048305) and reported no overlap on L3.
 
 [**Compare all 19 methods →**](https://zhangfw123.github.io/CORE-Bench-Eval/#all) &nbsp;·&nbsp; [Embedding only](https://zhangfw123.github.io/CORE-Bench-Eval/#embedding) &nbsp;·&nbsp; [Embedding + harness](https://zhangfw123.github.io/CORE-Bench-Eval/#harness) &nbsp;·&nbsp; [Reranker](https://zhangfw123.github.io/CORE-Bench-Eval/#reranker)
 
@@ -32,29 +34,27 @@
 
 NDCG@10 / Recall@100 (%)
 
-| Method | Params | L1–L3 avg. | L1 | L2 | L3 |
-|---|---:|---:|---:|---:|---:|
-| Qwen3-8B-SFT | 8B | **48.7** / **73.4** | 63.0 / 92.5 | **32.8** / **66.4** | **50.2** / 61.4 |
-| Qwen3-4B-SFT | 4B | 46.4 / 72.7 | 59.8 / 90.5 | 30.3 / 66.0 | 49.2 / **61.6** |
-| Qwen3-0.6B-SFT | 0.6B | 43.0 / 68.1 | 58.1 / 90.3 | 26.5 / 59.4 | 44.5 / 54.4 |
-| Qwen3-Embedding-8B | 8B | 42.2 / 62.1 | 71.7 / **96.9** | 20.3 / 48.0 | 34.4 / 41.5 |
-| Qwen3-Embedding-4B | 4B | 41.3 / 61.5 | **72.7** / **96.9** | 18.3 / 46.9 | 32.8 / 40.8 |
-| C2LLM-7B | 7B | 40.7 / 60.9 | 72.4 / 96.7 | 16.7 / 44.9 | 32.9 / 41.0 |
-| F2LLM-v2-8B | 8B | 38.9 / 58.3 | 63.8 / 91.9 | 19.0 / 45.8 | 33.8 / 37.2 |
-| Qwen3-Embedding-0.6B | 0.6B | 38.8 / 60.1 | 66.9 / 94.7 | 17.0 / 45.5 | 32.6 / 40.2 |
-| e5-mistral-7b-instruct | 7B | 35.6 / 60.9 | 54.7 / 86.4 | 18.3 / 51.7 | 33.9 / 44.4 |
-| [EmbeddingGemma 2](#embeddinggemma-2) | 270M | 35.2 / 53.7 | 68.9 / 93.6 | 12.9 / 36.7 | 23.7 / 30.9 |
-| jina-code-embeddings-1.5b | 1.5B | 34.9 / 60.0 | 56.2 / 88.7 | 17.0 / 48.5 | 31.6 / 42.7 |
-| SweRankEmbed-Large | 7B | 34.0 / 57.9 | 45.4 / 79.1 | 22.4 / 52.1 | 34.4 / 42.4 |
-| CodeRankEmbed | 137M | 27.3 / 46.7 | 47.4 / 78.6 | 12.1 / 32.9 | 22.5 / 28.6 |
-| BM25 | — | 22.7 / 45.3 | 34.7 / 67.0 | 13.0 / 38.8 | 20.5 / 30.1 |
-| gte-Qwen2-1.5B-instruct | 1.5B | 14.3 / 31.3 | 31.3 / 63.0 | 3.5 / 15.9 | 8.1 / 14.9 |
-| bge-m3 | 568M | 12.4 / 28.2 | 23.8 / 53.8 | 4.6 / 18.3 | 8.7 / 12.5 |
-| [CodeNib (Hybrid)](https://github.com/zhangfw123/CORE-Bench-Eval/issues/1#issuecomment-8151610945) | 137M | — | — | 17.8 / 46.7 | 28.7 / 38.5 |
-| [ClickHouse Loom](https://github.com/zhangfw123/CORE-Bench-Eval/issues/2) | 33M | — | — | 29.1 / 51.7 | 39.1 / 38.1 |
-| [Lupa 68M](https://github.com/zhangfw123/CORE-Bench-Eval/issues/3) | 68M | — | — | 30.3 / 58.8 † | 42.0 / 48.4 |
-
-† We kept all 5,061 L2 queries for Lupa. [The author found 97 of them in the training data](https://github.com/zhangfw123/CORE-Bench-Eval/issues/3) and reported no overlap on L3.
+| Method | Params | L2–L3 avg. | L1–L3 avg. | L1 | L2 | L3 |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen3-8B-SFT | 8B | **41.5** / **63.9** | **48.7** / **73.4** | 63.0 / 92.5 | **32.8** / **66.4** | **50.2** / 61.4 |
+| Qwen3-4B-SFT | 4B | 39.8 / 63.8 | 46.4 / 72.7 | 59.8 / 90.5 | 30.3 / 66.0 | 49.2 / **61.6** |
+| [Lupa 68M](https://github.com/zhangfw123/CORE-Bench-Eval/issues/3) | 68M | 36.2 / 53.6 † | — | — | 30.3 / 58.8 † | 42.0 / 48.4 |
+| Qwen3-0.6B-SFT | 0.6B | 35.5 / 56.9 | 43.0 / 68.1 | 58.1 / 90.3 | 26.5 / 59.4 | 44.5 / 54.4 |
+| [ClickHouse Loom](https://github.com/zhangfw123/CORE-Bench-Eval/issues/2) | 33M | 34.1 / 44.9 | — | — | 29.1 / 51.7 | 39.1 / 38.1 |
+| SweRankEmbed-Large | 7B | 28.4 / 47.2 | 34.0 / 57.9 | 45.4 / 79.1 | 22.4 / 52.1 | 34.4 / 42.4 |
+| Qwen3-Embedding-8B | 8B | 27.4 / 44.8 | 42.2 / 62.1 | 71.7 / **96.9** | 20.3 / 48.0 | 34.4 / 41.5 |
+| F2LLM-v2-8B | 8B | 26.4 / 41.5 | 38.9 / 58.3 | 63.8 / 91.9 | 19.0 / 45.8 | 33.8 / 37.2 |
+| e5-mistral-7b-instruct | 7B | 26.1 / 48.1 | 35.6 / 60.9 | 54.7 / 86.4 | 18.3 / 51.7 | 33.9 / 44.4 |
+| Qwen3-Embedding-4B | 4B | 25.5 / 43.8 | 41.3 / 61.5 | **72.7** / **96.9** | 18.3 / 46.9 | 32.8 / 40.8 |
+| C2LLM-7B | 7B | 24.8 / 42.9 | 40.7 / 60.9 | 72.4 / 96.7 | 16.7 / 44.9 | 32.9 / 41.0 |
+| Qwen3-Embedding-0.6B | 0.6B | 24.8 / 42.8 | 38.8 / 60.1 | 66.9 / 94.7 | 17.0 / 45.5 | 32.6 / 40.2 |
+| jina-code-embeddings-1.5b | 1.5B | 24.3 / 45.6 | 34.9 / 60.0 | 56.2 / 88.7 | 17.0 / 48.5 | 31.6 / 42.7 |
+| [CodeNib (Hybrid)](https://github.com/zhangfw123/CORE-Bench-Eval/issues/1#issuecomment-8151610945) | 137M | 23.2 / 42.6 | — | — | 17.8 / 46.7 | 28.7 / 38.5 |
+| [EmbeddingGemma 2](#embeddinggemma-2) | 270M | 18.3 / 33.8 | 35.2 / 53.7 | 68.9 / 93.6 | 12.9 / 36.7 | 23.7 / 30.9 |
+| CodeRankEmbed | 137M | 17.3 / 30.7 | 27.3 / 46.7 | 47.4 / 78.6 | 12.1 / 32.9 | 22.5 / 28.6 |
+| BM25 | — | 16.8 / 34.4 | 22.7 / 45.3 | 34.7 / 67.0 | 13.0 / 38.8 | 20.5 / 30.1 |
+| bge-m3 | 568M | 6.6 / 15.4 | 12.4 / 28.2 | 23.8 / 53.8 | 4.6 / 18.3 | 8.7 / 12.5 |
+| gte-Qwen2-1.5B-instruct | 1.5B | 5.8 / 15.4 | 14.3 / 31.3 | 31.3 / 63.0 | 3.5 / 15.9 | 8.1 / 14.9 |
 
 The CORE-Bench team evaluated four methods independently. The [paper](https://aclanthology.org/2026.emnlp-main.1604/) reports the other 15 methods, including BM25 in the appendix. A dash marks an unreported score. The L1–L3 average requires all three levels.
 
@@ -274,13 +274,14 @@ The [collector](collect_results/README.md) follows the paper's scoring procedure
 
 - **L1** uses MTEB 1.38.9 test scores with graded relevance and TREC tie handling. Average the subsets within each task, then average the 11 tasks.
 - **L2 and L3** use binary relevance for original and rewritten queries. Average the queries within each repository, then average repositories within each task. L2 has seven tasks and L3 has four.
-- **Original** averages L1, L2 and L3. **Rewritten** averages rewritten L2 and L3. Use unrounded level scores before displaying percentages to one decimal place.
+- **Default ranking** uses the mean of the original L2 and L3 scores for the selected metric. Both levels are required. We sort by the unrounded mean and display percentages to one decimal place.
+- **L1–L3 average** is the collector’s Original score across all three levels. **Rewritten** averages rewritten L2 and L3.
 
 We corrected the EmbeddingGemma 2 and CodeNib (Hybrid) rows by rescoring their existing predictions. Earlier versions of the collector gave every query equal weight across each level.
 
 ## Outputs
 
-Run the collector and use the **Leaderboard** sheet for percentages. The **Overall**, **ByTask** and **BySubset** sheets report scores on a 0–1 scale.
+Run the collector and use the **Leaderboard** sheet for percentages. To reproduce the default ranking, average the original L2 and L3 rows for each method before rounding. The **Overall**, **ByTask** and **BySubset** sheets report scores on a 0–1 scale.
 
 ```bash
 python collect_results/collect_core_bench_results.py \

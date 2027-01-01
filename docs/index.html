@@ -58,7 +58,7 @@
   .rank { width:6.3% }
   .model { text-align:left; width:23.2%; padding-left:7px }
   .params { width:7.1% }
-  .avg { width:14.2% }
+  .avg { width:11.7% }
   .cut { border-left:1px solid var(--line) }
   .sort { width:100%; height:39px; display:flex; justify-content:center; align-items:center; gap:4px; position:relative }
   .sort:focus-visible { outline-offset:-3px }
@@ -96,7 +96,7 @@
     .wrap { width:95% }
     table { font-size:14px }
     .model { width:25.5% }
-    .avg { width:12.5% }
+    .avg { width:11.2% }
     .score { gap:8px }
     .track { width:38% }
     .sort { gap:1px }
@@ -198,24 +198,25 @@
   <div class="board">
     <table aria-label="CORE-Bench model scores in percent">
       <colgroup><col class="rank"><col class="model"><col class="params"></colgroup>
-      <colgroup><col class="avg"><col span="3"></colgroup>
+      <colgroup><col class="avg" span="2"><col span="3"></colgroup>
       <colgroup><col class="avg"><col span="2"></colgroup>
       <thead>
         <tr>
           <th scope="col" rowspan="2" class="rank">Rank</th>
           <th scope="col" rowspan="2" class="model">Model</th>
           <th scope="col" rowspan="2" class="params">Params</th>
-          <th scope="colgroup" colspan="4" class="group cut">Original queries (%)</th>
+          <th scope="colgroup" colspan="5" class="group cut">Original queries (%)</th>
           <th scope="colgroup" colspan="3" class="group cut">Rewritten queries (%)</th>
           <th scope="col" class="mobile" rowspan="2">
             <select aria-label="Rank by">
               <optgroup label="Original queries">
-                <option value="0">L1–L3 Avg.</option><option value="1">Level 1</option>
-                <option value="2">Level 2</option><option value="3">Level 3</option>
+                <option value="0">L2–L3 Avg.</option><option value="1">L1–L3 Avg.</option>
+                <option value="2">Level 1</option><option value="3">Level 2</option>
+                <option value="4">Level 3</option>
               </optgroup>
               <optgroup label="Rewritten queries">
-                <option value="4">Rewrite Avg.</option><option value="5">L2 Rewrite</option>
-                <option value="6">L3 Rewrite</option>
+                <option value="5">Rewrite Avg.</option><option value="6">L2 Rewrite</option>
+                <option value="7">L3 Rewrite</option>
               </optgroup>
             </select>
           </th>
@@ -232,13 +233,14 @@
     <span><b>L3</b> Broader context retrieval</span>
   </p>
   <p class="note">
+    The default ranking uses the mean of the unrounded L2 and L3 scores on original queries.
     <a href="https://github.com/zhangfw123/CORE-Bench-Eval#leaderboard-scoring">Scoring</a> gives equal weight to tasks within a level and to subsets or repositories within a task.
     A dash marks an unreported score.
   </p>
   <p class="note" id="lupa-note" data-method="reranker">
     <a href="https://huggingface.co/bartlomein/lupa-68m/tree/ddc535064f14c8ab15755c55571684ba89c33f17">Lupa 68M</a>
     is a cross-encoder that scores every eligible chunk for each query.
-    † We kept all 5,061 L2 queries, including <strong>97 found in the training data</strong>.
+    † We kept all 5,061 L2 queries, including <strong><a href="https://github.com/zhangfw123/CORE-Bench-Eval/issues/3#issuecomment-8280048305">97 found in the training data</a></strong>.
     The <a href="https://github.com/zhangfw123/CORE-Bench-Eval/issues/3">author reported</a> no overlap on L3.
   </p>
   <p class="note" id="loom-note" data-method="harness">
@@ -264,28 +266,29 @@
 <script>
   // Paper results: https://huggingface.co/datasets/zhangfw123/CORE-Bench#evaluation-results
   // Independent evaluations of CodeNib, Loom and Lupa are documented in issues #1, #2 and #3.
-  // Model, params, original (avg, L1, L2, L3), rewritten (avg, L2, L3).
+  // Model, params, original (L1–L3 avg, L1, L2, L3), rewritten (avg, L2, L3).
+  // Keep original L2 and L3 at source precision for the default ranking.
   // Each pair is [NDCG@10, Recall@100] in percent. null means unreported.
   const models = [
-    ["BM25",                       "-",     [22.7, 45.3], [34.7, 67.0], [13.0, 38.8], [20.5, 30.1], [16.8, 34.0], [13.8, 39.3], [19.8, 28.7]],
-    ["EmbeddingGemma 2",           "270M",  [35.2, 53.7], [68.9, 93.6], [12.9, 36.7], [23.7, 30.9], [16.8, 32.1], [12.3, 34.9], [21.3, 29.4]],
-    ["CodeRankEmbed",              "137M",  [27.3, 46.7], [47.4, 78.6], [12.1, 32.9], [22.5, 28.6], [20.0, 34.6], [13.8, 37.9], [26.2, 31.4]],
-    ["CodeNib (Hybrid)",           "137M",  null,         null,         [17.8, 46.7], [28.7, 38.5], null,         null,         null],
-    ["ClickHouse Loom",            "33M",   null,         null,         [29.1, 51.7], [39.1, 38.1],         null,         null,         null],
-    ["Lupa 68M",                   "68M",   null,         null,         [30.3, 58.8], [42.0, 48.4], null,         null,         null],
-    ["bge-m3",                     "568M",  [12.4, 28.2], [23.8, 53.8], [ 4.6, 18.3], [ 8.7, 12.5], [ 5.8, 13.3], [ 3.9, 15.3], [ 7.8, 11.4]],
-    ["Qwen3-Embedding-0.6B",       "0.6B",  [38.8, 60.1], [66.9, 94.7], [17.0, 45.5], [32.6, 40.2], [23.8, 42.3], [16.5, 45.5], [31.1, 39.2]],
-    ["gte-Qwen2-1.5B-instruct",    "1.5B",  [14.3, 31.3], [31.3, 63.0], [ 3.5, 15.9], [ 8.1, 14.9], [ 6.9, 16.9], [ 4.3, 18.2], [ 9.5, 15.7]],
-    ["jina-code-embeddings-1.5b",  "1.5B",  [34.9, 60.0], [56.2, 88.7], [17.0, 48.5], [31.6, 42.7], [21.9, 42.8], [14.9, 46.4], [28.9, 39.2]],
-    ["Qwen3-Embedding-4B",         "4B",    [41.3, 61.5], [72.7, 96.9], [18.3, 46.9], [32.8, 40.8], [24.2, 42.8], [17.3, 46.2], [31.1, 39.3]],
-    ["C2LLM-7B",                   "7B",    [40.7, 60.9], [72.4, 96.7], [16.7, 44.9], [32.9, 41.0], [21.5, 39.6], [14.5, 41.4], [28.4, 37.8]],
-    ["e5-mistral-7b-instruct",     "7B",    [35.6, 60.9], [54.7, 86.4], [18.3, 51.7], [33.9, 44.4], [24.6, 45.9], [17.4, 49.9], [31.8, 42.0]],
-    ["SweRankEmbed-Large",         "7B",    [34.0, 57.9], [45.4, 79.1], [22.4, 52.1], [34.4, 42.4], [27.7, 45.6], [21.7, 49.7], [33.6, 41.5]],
-    ["F2LLM-v2-8B",                "8B",    [38.9, 58.3], [63.8, 91.9], [19.0, 45.8], [33.8, 37.2], [24.3, 39.1], [17.8, 43.3], [30.8, 34.9]],
-    ["Qwen3-Embedding-8B",         "8B",    [42.2, 62.1], [71.7, 96.9], [20.3, 48.0], [34.4, 41.5], [24.0, 41.7], [17.2, 45.1], [30.8, 38.4]],
-    ["Qwen3-0.6B-SFT",             "0.6B",  [43.0, 68.1], [58.1, 90.3], [26.5, 59.4], [44.5, 54.4], [32.8, 55.3], [25.5, 58.6], [40.2, 52.0]],
-    ["Qwen3-4B-SFT",               "4B",    [46.4, 72.7], [59.8, 90.5], [30.3, 66.0], [49.2, 61.6], [35.7, 61.2], [27.3, 64.3], [44.1, 58.1]],
-    ["Qwen3-8B-SFT",               "8B",    [48.7, 73.4], [63.0, 92.5], [32.8, 66.4], [50.2, 61.4], [36.8, 60.7], [29.2, 64.0], [44.4, 57.4]]
+    ["BM25",                       "-",    [22.7, 45.3], [34.7, 67.0], [13.00358139837254, 38.78569560958644], [20.522658120415286, 30.06827215943796], [16.8, 34.0], [13.8, 39.3], [19.8, 28.7]],
+    ["EmbeddingGemma 2",           "270M", [35.2, 53.7], [68.9, 93.6], [12.90838119489952, 36.73100749907482], [23.66304460875475, 30.8693311215292], [16.8, 32.1], [12.3, 34.9], [21.3, 29.4]],
+    ["CodeRankEmbed",              "137M", [27.3, 46.7], [47.4, 78.6], [12.058360977656712, 32.90375002134054], [22.51432053251249, 28.581016490802387], [20.0, 34.6], [13.8, 37.9], [26.2, 31.4]],
+    ["CodeNib (Hybrid)",           "137M", null,         null,         [17.79947925341029, 46.66052020819942], [28.65513040056258, 38.54180218875459], null, null, null],
+    ["ClickHouse Loom",            "33M",  null,         null,         [29.12450395547494, 51.74884163722949], [39.1238337300976, 38.1058259940274], null, null, null],
+    ["Lupa 68M",                   "68M",  null,         null,         [30.31012928231044, 58.75125990781363], [42.0011691726549, 48.37755931463889], null, null, null],
+    ["bge-m3",                     "568M", [12.4, 28.2], [23.8, 53.8], [4.604418772016323, 18.302354452199367], [8.688059467502383, 12.482173126773741], [ 5.8, 13.3], [ 3.9, 15.3], [ 7.8, 11.4]],
+    ["Qwen3-Embedding-0.6B",       "0.6B", [38.8, 60.1], [66.9, 94.7], [17.008048115252784, 45.527026774143344], [32.56807477353801, 40.16308668379683], [23.8, 42.3], [16.5, 45.5], [31.1, 39.2]],
+    ["gte-Qwen2-1.5B-instruct",    "1.5B", [14.3, 31.3], [31.3, 63.0], [3.4912184936055795, 15.908401462886918], [8.103960246051582, 14.891191113936767], [ 6.9, 16.9], [ 4.3, 18.2], [ 9.5, 15.7]],
+    ["jina-code-embeddings-1.5b",  "1.5B", [34.9, 60.0], [56.2, 88.7], [16.991185817426217, 48.4925280785537], [31.621760726145283, 42.665958025302686], [21.9, 42.8], [14.9, 46.4], [28.9, 39.2]],
+    ["Qwen3-Embedding-4B",         "4B",   [41.3, 61.5], [72.7, 96.9], [18.335958867778785, 46.91002069374463], [32.754603301846444, 40.78509926400602], [24.2, 42.8], [17.3, 46.2], [31.1, 39.3]],
+    ["C2LLM-7B",                   "7B",   [40.7, 60.9], [72.4, 96.7], [16.68800378833314, 44.882914479026724], [32.94668066730651, 41.00309087227899], [21.5, 39.6], [14.5, 41.4], [28.4, 37.8]],
+    ["e5-mistral-7b-instruct",     "7B",   [35.6, 60.9], [54.7, 86.4], [18.333160376984853, 51.68900775787604], [33.88767868430661, 44.44958723392504], [24.6, 45.9], [17.4, 49.9], [31.8, 42.0]],
+    ["SweRankEmbed-Large",         "7B",   [34.0, 57.9], [45.4, 79.1], [22.3645915703491, 52.08619254461222], [34.39421111293567, 42.35404691819272], [27.7, 45.6], [21.7, 49.7], [33.6, 41.5]],
+    ["F2LLM-v2-8B",                "8B",   [38.9, 58.3], [63.8, 91.9], [19.035894370075816, 45.8203448215935], [33.78706627212025, 37.17023951182308], [24.3, 39.1], [17.8, 43.3], [30.8, 34.9]],
+    ["Qwen3-Embedding-8B",         "8B",   [42.2, 62.1], [71.7, 96.9], [20.334224652514816, 47.969890222727294], [34.43703066304539, 41.531104130829085], [24.0, 41.7], [17.2, 45.1], [30.8, 38.4]],
+    ["Qwen3-0.6B-SFT",             "0.6B", [43.0, 68.1], [58.1, 90.3], [26.487773466542475, 59.418625177076635], [44.50702863270043, 54.4207803226872], [32.8, 55.3], [25.5, 58.6], [40.2, 52.0]],
+    ["Qwen3-4B-SFT",               "4B",   [46.4, 72.7], [59.8, 90.5], [30.318428084155652, 66.0049242802545], [49.23840627430266, 61.557384321001805], [35.7, 61.2], [27.3, 64.3], [44.1, 58.1]],
+    ["Qwen3-8B-SFT",               "8B",   [48.7, 73.4], [63.0, 92.5], [32.797521179126235, 66.41404247855093], [50.240269729884886, 61.35233469238977], [36.8, 60.7], [29.2, 64.0], [44.4, 57.4]]
   ];
   const filters = Array.from(document.querySelectorAll('.filters a'));
   const methodTypes = new Map([
@@ -296,15 +299,16 @@
   const metrics = document.querySelectorAll('.switch button');
   const picker = document.querySelector('select');
   const body = document.querySelector('tbody');
-  const headings = ['Average', 'L1', 'L2', 'L3', 'Average', 'L2', 'L3'];
-  const isAverage = i => i === 0 || i === 4;
+  const headings = ['L2–L3 Avg.', 'L1–L3 Avg.', 'L1', 'L2', 'L3', 'L2–L3 Avg.', 'L2', 'L3'];
+  const averageColumns = [0, 1, 5];
+  const startsGroup = i => i === 0 || i === 5;
   const row = document.querySelector('#columns');
   let metric = 0, column = 0, ascending = false;
 
   headings.forEach((heading, i) => {
     const th = document.createElement('th');
     th.scope = 'col';
-    if (isAverage(i)) th.className = 'cut';
+    if (startsGroup(i)) th.className = 'cut';
     const btn = document.createElement('button');
     btn.className = 'sort';
     btn.setAttribute('aria-label', 'Sort by ' + picker.options[i].text);
@@ -325,10 +329,14 @@
       else link.removeAttribute('aria-current');
     });
     const category = active.hash.slice(1);
-    const scores = models.map(([name, size, ...pairs]) => ({
-      name, size, type: methodTypes.get(name) ?? 'embedding',
-      values: pairs.map(pair => pair?.[metric] ?? null)
-    })).filter(s => category === 'all' || s.type === category);
+    const scores = models.map(([name, size, ...pairs]) => {
+      const values = pairs.map(pair => pair?.[metric] ?? null);
+      const [, , l2, l3] = values;
+      const mean = l2 !== null && l3 !== null ? (l2 + l3) / 2 : null;
+      // Keep the existing columns' one-decimal tie handling.
+      const levels = values.map(v => v === null ? null : Number(v.toFixed(1)));
+      return {name, size, type: methodTypes.get(name) ?? 'embedding', values: [mean, ...levels]};
+    }).filter(s => category === 'all' || s.type === category);
     document.querySelector('.count').textContent = scores.length + (scores.length === 1 ? ' method' : ' methods');
     document.querySelectorAll('.note[data-method]').forEach(note => {
       note.hidden = category !== 'all' && note.dataset.method !== category;
@@ -349,8 +357,8 @@
     const ranked = scores.filter(s => s.values[column] !== null);
     const unranked = scores.filter(s => s.values[column] === null);
     ranked.sort((a, b) => b.values[column] - a.values[column]);
-    // Use the same scale for both average columns.
-    const maxAvg = Math.max(0, ...scores.flatMap(s => [s.values[0], s.values[4]]).filter(Number.isFinite));
+    // Use one scale for all three average columns.
+    const maxAvg = Math.max(0, ...scores.flatMap(s => averageColumns.map(i => s.values[i])).filter(Number.isFinite));
     let rank = 0;
     ranked.forEach((s, i) => {
       if (!i || ranked[i-1].values[column] !== s.values[column]) rank = i + 1;
@@ -381,22 +389,25 @@
         const cell = tr.insertCell();
         cell.dataset.col = i;
         if (i === column) cell.classList.add('chosen');
-        if (isAverage(i)) cell.classList.add('cut');
+        if (startsGroup(i)) cell.classList.add('cut');
         if (score === null) {
           cell.classList.add('missing');
           cell.textContent = '—';
           cell.setAttribute('aria-label', 'Not reported');
           return;
         }
-        cell.textContent = score.toFixed(1);
-        if (name === 'Lupa 68M' && i === 2) {
-          cell.classList.add('overlap');
-          cell.setAttribute('aria-describedby', 'lupa-note');
-          cell.title = 'Includes 97 L2 queries the author identified in the training data.';
-        }
-        if (isAverage(i)) {
+        let label = cell;
+        if (averageColumns.includes(i)) {
           const width = maxAvg ? 100 * score / maxAvg : 0;
-          cell.innerHTML = '<div class="score"><div class="track" aria-hidden="true"><i style="width:' + width + '%"></i></div><span>' + score.toFixed(1) + '</span></div>';
+          cell.innerHTML = '<div class="score"><div class="track" aria-hidden="true"><i style="width:' + width + '%"></i></div><span></span></div>';
+          label = cell.querySelector('span');
+        }
+        label.textContent = score.toFixed(1);
+        if (i === 0) cell.title = 'L2–L3 mean ' + score.toFixed(3) + '%';
+        if (name === 'Lupa 68M' && (i === 0 || i === 3)) {
+          label.classList.add('overlap');
+          cell.setAttribute('aria-describedby', 'lupa-note');
+          cell.title += (cell.title ? '\n' : '') + 'Includes 97 L2 queries the author identified in the training data.';
         }
       });
     }
