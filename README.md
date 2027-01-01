@@ -234,6 +234,33 @@ python run_bm25.py --benchmark CORE_BENCH_LEVEL2 --output_dir results/bm25
 python run_bm25.py --benchmark CORE_BENCH_LEVEL3 --output_dir results/bm25
 ```
 
+### ClickHouse Loom
+
+[ClickHouse Loom](https://github.com/ClickHouse/loom) indexes each repository at the issue's base commit with its own indexer and answers with [`code.search`](https://github.com/ClickHouse/loom/blob/main/docs/features/code-index/overview.md). `run_loom.py` needs a running Loom server. [Loom Lite](https://github.com/ClickHouse/loom/blob/main/lite/README.md) is enough: one process, local BGE-small-en-v1.5 embeddings, no API key.
+
+```bash
+git clone https://github.com/ClickHouse/loom.git ../loom
+(cd ../loom && git checkout f6e538fe && uv sync --frozen && uv pip install "chdb-core==26.12.0" \
+  "fastembed>=0.9.1,<0.10" "onnxruntime>=1.23" "pillow==13.0.0" "tokenizers>=0.23.2")
+mkdir -p "$PWD/loom-work"
+(cd ../loom && LOOM_CODE_LOCAL_ROOTS="$PWD/../CORE-Bench-Eval/loom-work" \
+  uv run --no-sync loom lite --ephemeral --port 7777 --local-llm off) &
+
+python -m pip install requests pyarrow
+python run_loom.py --benchmark CORE_BENCH_LEVEL2 CORE_BENCH_LEVEL3 \
+  --work_dir loom-work --base_url http://127.0.0.1:7777 --output_dir results/loom
+```
+
+For each issue the runner:
+
+1. Looks up the repository and base commit in the upstream dataset (the Hugging Face parquet export, or the pull request's `base.sha` for Multi-SWE-bench; set `GITHUB_TOKEN` for the API rate limit).
+2. Clones the repository once, then adds a bare copy whose `main` is the base commit with `code.repo.add`.
+3. Waits until `code.index_status` reports that commit as `git_head` and an `embedding_coverage` of 1.0, so no query runs against a half built or lexical only index.
+4. Calls `code.search` with the issue text, `fresh=true` and 25 hits per page, and follows `next_cursor` until it has 100 hits or the pool ends. Level 3 issues are a subset of Level 2 ones, so each issue is indexed once.
+5. Finds every eligible chunk's line range in the tree at that commit. For each hit in order, it ranks the eligible chunks in the same file by line range IoU and keeps the first occurrence of each, up to 100, with no padding.
+
+It writes `<task>_test_<repo>_predictions.json` for each task and repository, and `loom_run_log.jsonl` with the route, pages, index time and any timed out legs for each query. Use `--repos` and `--limit` for a short check. Settings: Loom `main` at `f6e538fe`, Loom Lite, the default embedder (local BGE-small-en-v1.5), the default router, no reranker or LLM legs, top 100.
+
 ## Leaderboard scoring
 
 The [collector](collect_results/README.md) follows the paper's scoring procedure. Each task has the same weight within a level.
