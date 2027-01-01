@@ -244,7 +244,9 @@
   <p class="note" id="loom-note" data-method="harness">
     We ran <a href="https://github.com/ClickHouse/loom/tree/458dcd4fce22e5fb99deb060f325507ce6a4263b">ClickHouse Loom</a>
     with BGE-small-en-v1.5 (33M) at each issue’s base commit.
-    Our <a href="https://github.com/zhangfw123/CORE-Bench-Eval/issues/2">adapter</a> maps ranked source ranges to eligible L2 chunks.
+    All 2,580 original L3 queries share their text and candidate texts with L2.
+    We <a href="https://github.com/zhangfw123/CORE-Bench-Eval#clickhouse-loom">replayed the saved L2 hits</a>
+    using L3 chunk IDs and scored them with L3 relevance judgments.
   </p>
   <p class="note" id="codenib" data-method="harness">
     The CORE-Bench team independently evaluated <a href="https://github.com/sysevol-ai/CodeNib/blob/b3710bd8d9d181fbe504671cdce7d0ca1710106b/codenib/eval/benchmarks/core_bench.py">CodeNib (Hybrid)</a>
@@ -269,7 +271,7 @@
     ["EmbeddingGemma 2",           "270M",  [35.2, 53.7], [68.9, 93.6], [12.9, 36.7], [23.7, 30.9], [16.8, 32.1], [12.3, 34.9], [21.3, 29.4]],
     ["CodeRankEmbed",              "137M",  [27.3, 46.7], [47.4, 78.6], [12.1, 32.9], [22.5, 28.6], [20.0, 34.6], [13.8, 37.9], [26.2, 31.4]],
     ["CodeNib (Hybrid)",           "137M",  null,         null,         [17.8, 46.7], [28.7, 38.5], null,         null,         null],
-    ["ClickHouse Loom",            "33M",   null,         null,         [29.1, 51.7], null,         null,         null,         null],
+    ["ClickHouse Loom",            "33M",   null,         null,         [29.1, 51.7], [39.1, 38.1],         null,         null,         null],
     ["Lupa 68M",                   "68M",   null,         null,         [30.3, 58.8], [42.0, 48.4], null,         null,         null],
     ["bge-m3",                     "568M",  [12.4, 28.2], [23.8, 53.8], [ 4.6, 18.3], [ 8.7, 12.5], [ 5.8, 13.3], [ 3.9, 15.3], [ 7.8, 11.4]],
     ["Qwen3-Embedding-0.6B",       "0.6B",  [38.8, 60.1], [66.9, 94.7], [17.0, 45.5], [32.6, 40.2], [23.8, 42.3], [16.5, 45.5], [31.1, 39.2]],

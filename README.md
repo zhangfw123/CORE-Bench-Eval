@@ -51,7 +51,7 @@ NDCG@10 / Recall@100 (%)
 | gte-Qwen2-1.5B-instruct | 1.5B | 14.3 / 31.3 | 31.3 / 63.0 | 3.5 / 15.9 | 8.1 / 14.9 |
 | bge-m3 | 568M | 12.4 / 28.2 | 23.8 / 53.8 | 4.6 / 18.3 | 8.7 / 12.5 |
 | [CodeNib (Hybrid)](https://github.com/zhangfw123/CORE-Bench-Eval/issues/1#issuecomment-8151610945) | 137M | — | — | 17.8 / 46.7 | 28.7 / 38.5 |
-| [ClickHouse Loom](https://github.com/zhangfw123/CORE-Bench-Eval/issues/2) | 33M | — | — | 29.1 / 51.7 | — |
+| [ClickHouse Loom](https://github.com/zhangfw123/CORE-Bench-Eval/issues/2) | 33M | — | — | 29.1 / 51.7 | 39.1 / 38.1 |
 | [Lupa 68M](https://github.com/zhangfw123/CORE-Bench-Eval/issues/3) | 68M | — | — | 30.3 / 58.8 † | 42.0 / 48.4 |
 
 † We kept all 5,061 L2 queries for Lupa. [The author found 97 of them in the training data](https://github.com/zhangfw123/CORE-Bench-Eval/issues/3) and reported no overlap on L3.
@@ -59,7 +59,7 @@ NDCG@10 / Recall@100 (%)
 The CORE-Bench team evaluated four methods independently. The [paper](https://aclanthology.org/2026.emnlp-main.1604/) reports the other 15 methods, including BM25 in the appendix. A dash marks an unreported score. The L1–L3 average requires all three levels.
 
 - **Embedding only** · We ran [EmbeddingGemma 2](#embeddinggemma-2) across all five groups.
-- **Embedding + harness** · [CodeNib (Hybrid)](https://github.com/zhangfw123/CORE-Bench-Eval/issues/1#issuecomment-8151610945) combines BM25 and CodeRankEmbed with reciprocal rank fusion. [ClickHouse Loom](https://github.com/ClickHouse/loom/tree/458dcd4fce22e5fb99deb060f325507ce6a4263b) indexes each issue’s base commit with [BGE-small-en-v1.5](https://huggingface.co/Qdrant/bge-small-en-v1.5-onnx-q/tree/aa8f8b060edb00e03bfdd08813a2949946c8ba55). Our adapter maps its ranked source ranges to eligible L2 chunks.
+- **Embedding + harness** · [CodeNib (Hybrid)](https://github.com/zhangfw123/CORE-Bench-Eval/issues/1#issuecomment-8151610945) combines BM25 and CodeRankEmbed with reciprocal rank fusion. [ClickHouse Loom](https://github.com/ClickHouse/loom/tree/458dcd4fce22e5fb99deb060f325507ce6a4263b) indexes each issue’s base commit with [BGE-small-en-v1.5](https://huggingface.co/Qdrant/bge-small-en-v1.5-onnx-q/tree/aa8f8b060edb00e03bfdd08813a2949946c8ba55). Our [adapter](#clickhouse-loom) maps ranked source ranges to eligible L2 and L3 chunks.
 - **Reranker** · [Lupa 68M](https://huggingface.co/bartlomein/lupa-68m/tree/ddc535064f14c8ab15755c55571684ba89c33f17) is a cross-encoder. We scored every eligible query–chunk pair on L2 and L3 with a 1,024-token limit and no first-stage retrieval.
 
 </details>
@@ -235,6 +235,8 @@ python run_bm25.py --benchmark CORE_BENCH_LEVEL3 --output_dir results/bm25
 ```
 
 ### ClickHouse Loom
+
+**Leaderboard run.** We ran [Loom at `458dcd4`](https://github.com/ClickHouse/loom/tree/458dcd4fce22e5fb99deb060f325507ce6a4263b) on all 5,061 original L2 queries. All 2,580 original L3 queries have the same issue, text and eligible chunk texts as their L2 counterparts. We replayed the saved source ranges against L3’s own chunk IDs before breaking ties and scored the rankings with L3’s relevance judgments. The [runner below](https://github.com/zhangfw123/CORE-Bench-Eval/pull/4) was also tested on Flask and Requests with Loom at `f6e538fe`. Fresh searches can vary with the index and the Loom revision.
 
 [`run_loom.py`](run_loom.py) evaluates original L2 and L3 queries against a running [Loom](https://github.com/ClickHouse/loom) server. Use the [benchmark data](#data-setup) and a Git version with `git check-attr --source` (tested with Git 2.43). Set `GITHUB_TOKEN` for the Multi-SWE-bench pull request lookups and `LOOM_API_KEY` if your server requires authentication.
 
